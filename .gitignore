@@ -1,0 +1,9 @@
+# 依赖与本地 npm 缓存（devDeps 仅测试用，不入 bundle）。
+# 根锚定：避免无锚定规则在任意深度吞掉同名目录（git-workflow §9 陷阱）。
+/node_modules/
+/.npm-cache/
+
+# 有意不忽略（理由备注，防止「顺手补全」误加）：
+# - work/ —— 工作状态标志必须被 git track（SPEC.md 维护规约）
+# - scripts/ —— 文档门禁与负向夹具入库
+# - tests/、vitest.config.js、package-lock.json —— 测试、测试配置与依赖锁定入库

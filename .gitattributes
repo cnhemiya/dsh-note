@@ -1,0 +1,9 @@
+# 行尾策略（git-workflow 规范）：全仓 LF；无 Windows 批处理、无二进制产物。
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
+*.svg text eol=lf
