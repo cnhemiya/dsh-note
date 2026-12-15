@@ -16,17 +16,27 @@ dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文
 
 ## 📦 安装
 
-前提：DSH 0.3.0-rc.2 或兼容版本。
+前提：DSH 0.3.0-rc.2 或兼容版本（engines.dsh 下界 ^0.3.0-rc.2）。
 
-**途径一：DSH Web GUI（推荐）**
+### 插件管理安装（本地目录）
 
-1. 打开 Plugins > Add plugin。
-2. 选择本仓库本地目录，完成安装。
-3. 在插件管理器中启用 dsh-note——标题、描述、图标与详情文档会自动呈现。
+在 DSH 插件管理中添加本目录（本地目录安装，plugin_manager 的 `install_bundle`）。
+安装后默认启用，输入框下方 dock 出现便签入口。
 
-**途径二：Agent 工具安装**
+### 源码安装
 
-经 plugin_manager 的 `install_bundle` 安装本目录（target 为绝对路径，需批准）。
+```bash
+# 取源码并安装进指定 profile（目录链接安装）
+git clone https://github.com/cnhemiya/dsh-note.git dsh-note
+dsh plugin --profile web add ./dsh-note
+
+# 或直接从 GitHub 仓库安装（无需 clone）：
+dsh plugin --profile web add github:cnhemiya/dsh-note
+```
+
+> 注：profile 名可更换——示例用 web（最常用的 profile）；安装进其他 profile 时换成对应名字。本仓库为开源项目（MulanPSL-2.0），仓库地址与 clone 命令可公开引用。
+
+**生效规则**：插件代码或 cordis.patch.yml 改动需重启 DSH；仅界面改动刷新页面即可。
 
 ## 🚀 快速开始
 
