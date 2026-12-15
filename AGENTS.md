@@ -25,7 +25,7 @@ dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯�
 - `docs/spec/` —— 细则分册（按索引分册地图按需读）与归档区（archive/work/ 存完成版本工作记录，只读，D-13/D-14）
 - `work/` —— 版本化工作记录与工作状态标志（work-v0.1.0 已归档，D-13/D-14；后续版本单元在此创建）
 - `scripts/` —— 文档门禁与负向夹具
-- 插件代码：package.json、cordis.patch.yml、index.js、client.js、locale/、icon.svg、docs/（DETAIL.md 与 spec/；结构见概要设计说明书 4.1）；tests/、vitest.config.js、node_modules/、.npm-cache（测试用，不入 bundle）
+- 插件代码：package.json、cordis.patch.yml、index.js、client.js、locale/、icon.svg、docs/（DETAIL.md 与 spec/；结构见概要设计说明书 4.1）；tests/、vitest.config.js、node_modules/（测试用，不入 bundle）
 
 ## Never 规则
 
