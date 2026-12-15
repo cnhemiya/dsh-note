@@ -1,6 +1,7 @@
 {
   "name": "@local/dsh-note",
   "version": "0.1.0",
+  "license": "MulanPSL-2.0",
   "private": true,
   "type": "module",
   "description": "Session-scoped plain-text notes: CRUD, pinning, search, filters, tags, JSON import/export, and L1 send-to-conversation.",
