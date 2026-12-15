@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Original sticky-note artwork for dsh-note. Decorative element: own palette allowed (R-08 exemption). -->
+  <path d="M12 6h34a4 4 0 0 1 4 4v32L36 58H12a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#ffd666"/>
+  <path d="M50 42 36 58V42z" fill="#f0b429"/>
+  <path d="M18 20h22M18 28h22M18 36h13" fill="none" stroke="#8c6d1f" stroke-width="3" stroke-linecap="round"/>
+</svg>
