@@ -2,7 +2,7 @@
 
 [← 返回 SPEC 索引](../../SPEC.md)
 
-> 仓库当前无 git 仓库；本册在 git init 与首次提交前生效。
+> 仓库 git 已建立并完成首次提交与推送（2026-12-16）：origin github.com:cnhemiya/dsh-note，main 与附注 tag v0.1.0 已同步；本册规约持续生效（后续提交、发版、推送均按本册执行）。
 
 ## diff 三条铁律
 
