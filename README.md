@@ -4,7 +4,9 @@
 
 dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文本便签，并把内容发送到当前对话供 AI 直接使用。纯前端实现，数据只留在浏览器——记录时不必切换工具，笔记的去向也完全由你掌控。
 
-**状态**：v0.1.0 验收通过（2026-12-16，见[验收报告](docs/spec/archive/work/work-v0.1.0/验收报告.md)）；已链接式安装于 web profile，实机验证通过。
+[![Version](https://img.shields.io/badge/version-0.1.1-blue)](https://github.com/cnhemiya/dsh-note/releases)
+[![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
 
 ## ✨ 特性
 
@@ -16,14 +18,11 @@ dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文
 
 ## 📦 安装
 
-前提：DSH 0.3.0-rc.2 或兼容版本（engines.dsh 下界 ^0.3.0-rc.2）。
+前提：DSH 0.3.0-rc.2 或兼容版本（`engines.dsh` 下界 `^0.3.0-rc.2`）。
 
-### 插件管理安装（本地目录）
+**插件管理安装（本地目录）**：在 DSH 插件管理中添加本目录（本地目录安装，plugin_manager 的 `install_bundle`）。安装后默认启用，输入框下方 dock 出现便签入口。
 
-在 DSH 插件管理中添加本目录（本地目录安装，plugin_manager 的 `install_bundle`）。
-安装后默认启用，输入框下方 dock 出现便签入口。
-
-### 源码安装
+**源码安装**：
 
 ```bash
 # 取源码并安装进指定 profile（目录链接安装）
@@ -34,7 +33,7 @@ dsh plugin --profile web add ./dsh-note
 dsh plugin --profile web add github:cnhemiya/dsh-note
 ```
 
-> 注：profile 名可更换——示例用 web（最常用的 profile）；安装进其他 profile 时换成对应名字。本仓库为开源项目（MulanPSL-2.0），仓库地址与 clone 命令可公开引用。
+> profile 名可更换——示例用 `web`（最常用的 profile）；安装进其他 profile 时换成对应名字。本仓库为开源项目（MulanPSL-2.0），仓库地址与 clone 命令可公开引用。
 
 **生效规则**：插件代码或 cordis.patch.yml 改动需重启 DSH；仅界面改动刷新页面即可。
 
@@ -45,7 +44,7 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 3. 置顶一条重要便签——它恒在列表顶部并出现在 dock 快捷条。
 4. 点「发送到对话」——便签内容进入输入区，按下发送，AI 即可看到。
 
-## 📖 使用
+## 📖 使用说明
 
 - **入口与面板**：点击 dock 入口打开浮层管理面板（列表、搜索筛选、编辑区、导入导出）；Escape 关闭。
 - **记录**：新建后输入即自动保存；切换便签或收起编辑区会先落盘；弃用的空便签在关闭时自动清理。
@@ -59,13 +58,13 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 
 行为细节（字段、键位、状态机）见 [docs/DETAIL.md](docs/DETAIL.md)——它也是插件管理器详情页的来源。
 
-## 🔒 数据与隐私
+### 数据与隐私
 
 - 存储于浏览器本地（localStorage），按会话分区——便签随会话独立，不跨会话共享。
 - 无网络请求、无埋点、无账号系统；数据不离开浏览器。
 - **注意**：换浏览器或清缓存会丢数据——建议定期 JSON 导出备份。
 
-## ⚠️ 已知限制
+### 已知限制
 
 - 换浏览器或清缓存丢数据（备份方式见上）。
 - 便签会话内独立，不跨会话共享。
@@ -79,9 +78,12 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 
 本项目无构建步骤——client.js 为纯 JavaScript 单文件（React.createElement），宿主半为空 apply。
 
-- 测试：`npm test`（Vitest＋jsdom，148 例）。
-- 文档门禁：`python3 scripts/doc_guard.py`（快检）；`--full` 另含负向夹具对账。
-- 实现约束、决策台账与规范体系：见 [AGENTS.md](AGENTS.md) 与 [SPEC.md](SPEC.md)（含分册地图与编号体系）。
+```bash
+npm test                        # 测试（Vitest＋jsdom，148 例）
+python3 scripts/doc_guard.py    # 文档门禁快检；--full 另含负向夹具对账
+```
+
+实现约束、决策台账与规范体系见 [AGENTS.md](AGENTS.md) 与 [SPEC.md](SPEC.md)（含分册地图与编号体系）；改动对外行为前请先读行为契约与红线分册（入口见 SPEC.md 分册地图）。
 
 ## 📄 许可证
 
