@@ -4,7 +4,7 @@
 
 dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文本便签，并把内容发送到当前对话供 AI 直接使用。纯前端实现，数据只留在浏览器——记录时不必切换工具，笔记的去向也完全由你掌控。
 
-[![Version](https://img.shields.io/badge/version-0.1.1-blue)](https://github.com/cnhemiya/dsh-note/releases)
+[![Version](https://img.shields.io/badge/version-0.1.2-blue)](https://github.com/cnhemiya/dsh-note/releases)
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
 
