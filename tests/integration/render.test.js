@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 集成测试：组件渲染（真 react＋react-dom/client；jsdom 环境）。
-// 覆盖：DockEntry 开合与 aria-expanded、PinnedStrip 空态与条目、
+// 覆盖：NoteEntryButton 开合与 aria-expanded、PinnedStrip 空态与条目、
 // NotePanel 关闭态空节点（C-16）与打开态、焦点陷阱集成、面板发送全链路。
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
@@ -111,8 +111,8 @@ describe('组件渲染集成', () => {
     else delete window.HTMLElement.prototype.offsetHeight;
   });
 
-  describe('DockEntry（FR-001）', () => {
-    it('入口渲染：图标＋名称文本，aria-expanded 初始为 false', async () => {
+  describe('NoteEntryButton（FR-001 修订，AC-03）', () => {
+    it('入口渲染：纯图标（无内联文本），aria-expanded 初始为 false', async () => {
       const fake = createFakeInputActions();
       const view = mount(app.components['note-entry'], null);
       const props = { sessionId: 's1', inputActions: fake, t: identityTranslate, useDocumentPortal: null };
@@ -122,6 +122,8 @@ describe('组件渲染集成', () => {
       expect(button.getAttribute('aria-label')).toBe('entry.label');
       expect(button.getAttribute('aria-expanded')).toBe('false');
       expect(button.querySelector('svg')).toBeTruthy();
+      // 纯图标形态（AC-03）：按钮内无内联可见文本。
+      expect(button.textContent.trim()).toBe('');
       await view.unmount();
     });
 
@@ -321,13 +323,13 @@ describe('组件渲染集成', () => {
       await act(async () => {
         await app.runtime.store.createNote('s1', 'chain send content');
       });
-      // 1) dock 入口渲染并同步引用
-      const dockView = mount(app.components['note-entry'], null);
-      await dockView.render({ sessionId: 's1', inputActions: fake, t: identityTranslate, useDocumentPortal: null });
+      // 1) 入口渲染并同步引用
+      const entryView = mount(app.components['note-entry'], null);
+      await entryView.render({ sessionId: 's1', inputActions: fake, t: identityTranslate, useDocumentPortal: null });
       expect(app.runtime.bridge.getActions()).toBe(fake);
 
-      // 2) 经 dock 打开面板
-      await click(dockView.container.querySelector('.dn-entry-button'));
+      // 2) 经入口打开面板
+      await click(entryView.container.querySelector('.dn-entry-button'));
       expect(app.runtime.ui.getSnapshot().panelOpen).toBe(true);
 
       // 3) 面板渲染列表行并点击行发送按钮
@@ -344,7 +346,7 @@ describe('组件渲染集成', () => {
       expect(insert.text).toBe('chain send content');
       expect(app.runtime.toast.getSnapshot().notice.key).toBe('panel.sendOk');
       await panelView.unmount();
-      await dockView.unmount();
+      await entryView.unmount();
     });
 
     it('新建便签后编辑区获得焦点标记被消费（FR-003）', async () => {
@@ -591,8 +593,8 @@ describe('组件渲染集成', () => {
         sessionId: 'other',
         exportedAt: Date.now(),
         notes: [
-          { id: existingId, sessionId: 'other', content: 'conflicting import', tags: [], pinned: false, createdAt: 1, updatedAt: 999 },
-          { id: 'brand-new', sessionId: 'other', content: 'fresh import', tags: [], pinned: false, createdAt: 1, updatedAt: 5 },
+          { id: existingId, sessionId: 'other', content: 'conflicting import', pinned: false, createdAt: 1, updatedAt: 999 },
+          { id: 'brand-new', sessionId: 'other', content: 'fresh import', pinned: false, createdAt: 1, updatedAt: 5 },
         ],
       });
       const file = new File([exportText], 'import.json', { type: 'application/json' });

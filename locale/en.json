@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Notes",
-    "description": "Keep plain-text notes inside a session: create, edit, delete, pin, search, filter, tag, import and export JSON, and send notes to the conversation.",
+    "description": "Keep plain-text notes inside a session: create, edit, delete, pin, search, filter, import and export JSON, and send notes to the conversation.",
     "detail": "docs/DETAIL.md"
   },
   "entry.label": "Notes",
@@ -15,7 +15,6 @@
   "panel.searchPlaceholder": "Search note content",
   "panel.filterPinned": "Pinned only",
   "panel.filterReset": "Reset filters",
-  "panel.noTags": "No tags yet",
   "panel.loading": "Loading…",
   "panel.errorTitle": "Failed to load notes",
   "panel.retry": "Retry",
@@ -42,10 +41,6 @@
   "panel.confirmDeleteConfirm": "Delete",
   "panel.confirmDeleteCancel": "Cancel",
   "panel.pin": "Pinned",
-  "panel.tagAdd": "Add",
-  "panel.tagRemove": "Remove tag",
-  "panel.tagPlaceholder": "New tag",
-  "panel.tagInvalid": "The tag is empty, too long, or a duplicate",
   "panel.import": "Import",
   "panel.export": "Export",
   "panel.exportAll": "Export all ({count})",

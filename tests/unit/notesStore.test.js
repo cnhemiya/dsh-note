@@ -1,4 +1,4 @@
-// 单元测试：notesStore（HLD 4.3、5.2、5.3；FR-003～FR-007、FR-011、FR-013）。
+// 单元测试：notesStore（HLD 4.3、5.2、5.3；FR-003～FR-007、FR-013；FR-011 随 v0.1.3／AC-04 移除）。
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createModuleInstance, createMemoryStorage } from '../fixtures/clientHarness.js';
 
@@ -22,7 +22,7 @@ describe('notesStore：全动作与持久化', () => {
     expect(note.id).toBeTruthy();
     expect(note.sessionId).toBe('s1');
     expect(note.content).toBe('first idea');
-    expect(note.tags).toEqual([]);
+    expect(note.tags).toBeUndefined(); // v0.1.3 实体不含 tags（AC-04）
     expect(note.pinned).toBe(false);
     expect(typeof note.createdAt).toBe('number');
     expect(note.updatedAt).toBe(note.createdAt);
@@ -65,17 +65,16 @@ describe('notesStore：全动作与持久化', () => {
     expect(notifications).toBe(0); // 同引用抑制：无发布
   });
 
-  it('updateNote 标签未变同样跳过；仅内容变化则应用', async () => {
+  it('updateNote 的 tags 补丁被忽略：实体无 tags 字段（AC-04）', async () => {
     const created = await ctx.store.createNote('s1', 'base');
     const noteId = created.note.id;
-    // 内容变化即应用
-    const changed = await ctx.store.updateNote('s1', noteId, { content: 'base v2' });
+    // 内容变化即应用；tags 补丁不再参与实质变更判定。
+    const changed = await ctx.store.updateNote('s1', noteId, { content: 'base v2', tags: ['x'] });
     expect(changed.ok).toBe(true);
     expect(changed.skipped).toBeUndefined();
-    // 再传相同内容＋相同标签：跳过
-    const tags = ctx.store.getSnapshot().notes.find((n) => n.id === noteId).tags;
-    const noop = await ctx.store.updateNote('s1', noteId, { content: 'base v2', tags });
-    expect(noop).toEqual({ ok: true, skipped: true });
+    const note = ctx.store.getSnapshot().notes.find((n) => n.id === noteId);
+    expect(note.content).toBe('base v2');
+    expect(note.tags).toBeUndefined();
   });
 
   it('deleteNote 从内存与存储移除（FR-005）', async () => {
@@ -98,31 +97,19 @@ describe('notesStore：全动作与持久化', () => {
     expect(ctx.store.getSnapshot().notes.find((n) => n.id === created.note.id).pinned).toBe(false);
   });
 
-  it('addTag／removeTag 维护扁平标签集合（FR-011）', async () => {
-    const created = await ctx.store.createNote('s1', 'tagged');
-    const added = await ctx.store.addTag('s1', created.note.id, ' work ');
-    expect(added.ok).toBe(true);
-    expect(ctx.store.getSnapshot().notes[0].tags).toEqual(['work']);
-    const removed = await ctx.store.removeTag('s1', created.note.id, 'work');
-    expect(removed.ok).toBe(true);
-    expect(ctx.store.getSnapshot().notes[0].tags).toEqual([]);
-  });
-
-  it('addTag 拒绝空白、超长与重复', async () => {
-    const created = await ctx.store.createNote('s1', 'tags');
-    expect((await ctx.store.addTag('s1', created.note.id, '  ')).reason).toBe('invalid');
-    expect((await ctx.store.addTag('s1', created.note.id, 'x'.repeat(seam.TAG_MAX_LENGTH + 1))).reason).toBe('invalid');
-    await ctx.store.addTag('s1', created.note.id, 'dup');
-    expect((await ctx.store.addTag('s1', created.note.id, 'dup')).reason).toBe('duplicate');
-    expect(ctx.store.getSnapshot().notes[0].tags).toEqual(['dup']);
+  it('标签相关 API 已移除（AC-04）：addTag／removeTag／allTagsOf／TAG_MAX_LENGTH', () => {
+    expect(ctx.store.addTag).toBeUndefined();
+    expect(ctx.store.removeTag).toBeUndefined();
+    expect(seam.allTagsOf).toBeUndefined();
+    expect(seam.TAG_MAX_LENGTH).toBeUndefined();
   });
 
   it('importNotes 重写 sessionId 归属当前会话并按策略执行（FR-013、C-12）', async () => {
     // 注意：createNote 的 id 为时间戳＋随机后缀（HLD 5.4），非字面量。
     const created = await ctx.store.createNote('s1', 'existing');
     const result = await ctx.store.importNotes('s1', [
-      { id: created.note.id, sessionId: 'OTHER', content: 'imported-v2', tags: [], pinned: false, createdAt: 1, updatedAt: 999 },
-      { id: 'fresh', sessionId: 'OTHER', content: 'new', tags: [], pinned: false, createdAt: 1, updatedAt: 5 },
+      { id: created.note.id, sessionId: 'OTHER', content: 'imported-v2', pinned: false, createdAt: 1, updatedAt: 999 },
+      { id: 'fresh', sessionId: 'OTHER', content: 'new', pinned: false, createdAt: 1, updatedAt: 5 },
     ], 'overwrite');
     expect(result.ok).toBe(true);
     expect(result.applied).toBe(2); // 冲突替换 1＋新合入 1
@@ -147,7 +134,7 @@ describe('notesStore：全动作与持久化', () => {
 describe('notesStore：加载与会话切换', () => {
   it('load 读取分区并发布 ready（含容量守卫估算）', async () => {
     const storage = createMemoryStorage();
-    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'a', sessionId: 's1', content: 'x', tags: [], pinned: false, createdAt: 1, updatedAt: 1 }] }));
+    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'a', sessionId: 's1', content: 'x', pinned: false, createdAt: 1, updatedAt: 1 }] }));
     const { store } = storeWith(storage);
     await store.load('s1');
     const snapshot = store.getSnapshot();
@@ -185,8 +172,8 @@ describe('notesStore：加载与会话切换', () => {
 
   it('会话切换重载：读取新分区（HLD 5.2 规则 4）', async () => {
     const storage = createMemoryStorage();
-    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'a1', sessionId: 's1', content: 'one', tags: [], pinned: false, createdAt: 1, updatedAt: 1 }] }));
-    storage.raw.set('dsh-note:s:s2', JSON.stringify({ notes: [{ id: 'a2', sessionId: 's2', content: 'two', tags: [], pinned: false, createdAt: 1, updatedAt: 2 }] }));
+    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'a1', sessionId: 's1', content: 'one', pinned: false, createdAt: 1, updatedAt: 1 }] }));
+    storage.raw.set('dsh-note:s:s2', JSON.stringify({ notes: [{ id: 'a2', sessionId: 's2', content: 'two', pinned: false, createdAt: 1, updatedAt: 2 }] }));
     const { store } = storeWith(storage);
     await store.load('s1');
     await store.load('s2');
@@ -199,8 +186,8 @@ describe('notesStore：加载与会话切换', () => {
 
   it('并发切换：旧会话迟到结果被丢弃', async () => {
     const storage = createMemoryStorage();
-    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'slow', sessionId: 's1', content: 'slow', tags: [], pinned: false, createdAt: 1, updatedAt: 1 }] }));
-    storage.raw.set('dsh-note:s:s2', JSON.stringify({ notes: [{ id: 'fast', sessionId: 's2', content: 'fast', tags: [], pinned: false, createdAt: 1, updatedAt: 2 }] }));
+    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'slow', sessionId: 's1', content: 'slow', pinned: false, createdAt: 1, updatedAt: 1 }] }));
+    storage.raw.set('dsh-note:s:s2', JSON.stringify({ notes: [{ id: 'fast', sessionId: 's2', content: 'fast', pinned: false, createdAt: 1, updatedAt: 2 }] }));
     const { store } = storeWith(storage);
     const slow = store.load('s1');
     const fast = store.load('s2');
@@ -214,7 +201,7 @@ describe('notesStore：加载与会话切换', () => {
   it('容量守卫：分区估算超阈值时置 capacityWarning（HLD 5.4）', async () => {
     const bigContent = 'x'.repeat((seam.CAPACITY_LIMIT_BYTES / 2) + 1024);
     const storage = createMemoryStorage();
-    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'big', sessionId: 's1', content: bigContent, tags: [], pinned: false, createdAt: 1, updatedAt: 1 }] }));
+    storage.raw.set('dsh-note:s:s1', JSON.stringify({ notes: [{ id: 'big', sessionId: 's1', content: bigContent, pinned: false, createdAt: 1, updatedAt: 1 }] }));
     const { store } = storeWith(storage);
     await store.load('s1');
     expect(store.getSnapshot().capacityWarning).toBe(true);
@@ -253,7 +240,6 @@ describe('notesStore：派生选择器组合（visibleNotes 语义）', () => {
     const snapshot = store.getSnapshot();
     const visible = seam.filterSortNotes(snapshot.notes, { keyword: '' });
     expect(visible.map((n) => n.id)[0]).toBe(a.note.id); // 置顶恒顶
-    expect(seam.allTagsOf(snapshot.notes)).toEqual([]);
     expect(seam.pinnedNotesOf(snapshot.notes).map((n) => n.id)).toEqual([a.note.id]);
   });
 });

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "便签",
-    "description": "在会话内记录纯文本便签：增删改查、置顶、搜索筛选、标签整理、JSON 导入导出，并可发送到对话。",
+    "description": "在会话内记录纯文本便签：增删改查、置顶、搜索筛选、JSON 导入导出，并可发送到对话。",
     "detail": "docs/DETAIL.md"
   },
   "entry.label": "便签",
@@ -15,7 +15,6 @@
   "panel.searchPlaceholder": "搜索便签内容",
   "panel.filterPinned": "仅看置顶",
   "panel.filterReset": "重置筛选",
-  "panel.noTags": "暂无标签",
   "panel.loading": "加载中…",
   "panel.errorTitle": "读取便签失败",
   "panel.retry": "重试",
@@ -42,10 +41,6 @@
   "panel.confirmDeleteConfirm": "删除",
   "panel.confirmDeleteCancel": "取消",
   "panel.pin": "置顶",
-  "panel.tagAdd": "添加",
-  "panel.tagRemove": "移除标签",
-  "panel.tagPlaceholder": "新标签",
-  "panel.tagInvalid": "标签为空、过长或重复",
   "panel.import": "导入",
   "panel.export": "导出",
   "panel.exportAll": "导出全部（{count} 条）",

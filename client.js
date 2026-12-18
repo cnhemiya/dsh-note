@@ -3,7 +3,7 @@
 // 内部分段按依赖顺序（HLD 4.1/4.3）：
 //   1 常量与内联语言字典 → 2 storageAdapter → 3 notesStore 与 searchFilter
 //   → 4 importExport → 5 sendBridge → 6 uiStore 与 toast → 7 公共组件
-//   → 8 业务组件（DockEntry、PinnedStrip、NotePanel 及其子件）→ 9 注册层。
+//   → 8 业务组件（NoteEntryButton、PinnedStrip、NotePanel 及其子件）→ 9 注册层。
 // 红线：仅 require('react')（R-07）；颜色仅 --dsw-alias-* 令牌（R-08）；
 // 组件外不写 DOM、不向宿主页面追加第二个应用（R-09）；不写会话事件（R-10）。
 window.__ModuleLoader__.load({
@@ -20,30 +20,31 @@ window.__ModuleLoader__.load({
     const META_KEY = 'dsh-note:meta';
     /** 会话分区键前缀：dsh-note:s:<sessionId>（契约 C-09）。 */
     const SESSION_KEY_PREFIX = 'dsh-note:s:';
-    /** 当前数据版本（契约 C-10）；读取时比对并尽力而为迁移。 */
-    const SCHEMA_VERSION = 1;
+    /** 当前数据版本（契约 C-10）；读取时比对并尽力而为迁移。v0.1.3：1→2（AC-04／D-17，标签移除）。 */
+    const SCHEMA_VERSION = 2;
+    /** 可导入的历史版本：v1（条目含 tags 字段，规范化时静默丢弃；Q-11 裁决）。 */
+    const IMPORTABLE_LEGACY_VERSIONS = [1];
     /** 容量守卫阈值：分区估算字节（字符串长度×2 计 UTF-16 字节）。 */
     const CAPACITY_LIMIT_BYTES = 4 * 1024 * 1024;
     /** 搜索输入防抖毫秒数（FR-009）。 */
     const SEARCH_DEBOUNCE_MS = 300;
     /** 编辑自动保存防抖毫秒数（AC-02／D-09；选定值，报告说明）。 */
     const AUTO_SAVE_DEBOUNCE_MS = 500;
-    /** 标签长度上限（暂定值；SRS Q-07／TBD-09 未裁决）。 */
-    const TAG_MAX_LENGTH = 20;
     /** 置顶快捷条展示上限（暂定值；SRS Q-07 未裁决）。 */
     const PINNED_STRIP_LIMIT = 6;
     /** 提示条自动消失毫秒数。 */
     const TOAST_DISMISS_MS = 4000;
     /** locale 命名空间：内联字典经客户端 locale 服务注册。 */
     const LOCALE_NS = 'dshNote';
-    /** 槽位键（契约 C-08；拓扑经 T-002 核实）。 */
+    /** 槽位键（契约 C-08；v0.1.3 修订：入口注册于 input.right，见 AC-03／D-17）。 */
     const SLOT_DOCK = 'conversation.composer.dock';
+    const SLOT_INPUT_RIGHT = 'conversation.input.right';
     const SLOT_OVERLAY = 'shell.overlay';
     /** 自有槽位注册 id（契约 C-08）。 */
     const ID_ENTRY = 'note-entry';
     const ID_STRIP = 'note-pinned-strip';
     const ID_PANEL = 'note-panel';
-    /** order 为暂定值（现有 dock 占用 0、1、10）；安装后实机核验。 */
+    /** order 为暂定值（input.right 现无其他占用；旧 dock 占用 0、1、10）；安装后实机核验。 */
     const ORDER_ENTRY = 2;
     const ORDER_STRIP = 3;
     const ORDER_PANEL = 20;
@@ -64,7 +65,6 @@ window.__ModuleLoader__.load({
       'panel.searchPlaceholder': 'Search note content',
       'panel.filterPinned': 'Pinned only',
       'panel.filterReset': 'Reset filters',
-      'panel.noTags': 'No tags yet',
       'panel.loading': 'Loading…',
       'panel.errorTitle': 'Failed to load notes',
       'panel.retry': 'Retry',
@@ -91,10 +91,6 @@ window.__ModuleLoader__.load({
       'panel.confirmDeleteConfirm': 'Delete',
       'panel.confirmDeleteCancel': 'Cancel',
       'panel.pin': 'Pinned',
-      'panel.tagAdd': 'Add',
-      'panel.tagRemove': 'Remove tag',
-      'panel.tagPlaceholder': 'New tag',
-      'panel.tagInvalid': 'The tag is empty, too long, or a duplicate',
       'panel.import': 'Import',
       'panel.export': 'Export',
       'panel.exportAll': 'Export all ({count})',
@@ -139,7 +135,6 @@ window.__ModuleLoader__.load({
       'panel.searchPlaceholder': '搜索便签内容',
       'panel.filterPinned': '仅看置顶',
       'panel.filterReset': '重置筛选',
-      'panel.noTags': '暂无标签',
       'panel.loading': '加载中…',
       'panel.errorTitle': '读取便签失败',
       'panel.retry': '重试',
@@ -166,10 +161,6 @@ window.__ModuleLoader__.load({
       'panel.confirmDeleteConfirm': '删除',
       'panel.confirmDeleteCancel': '取消',
       'panel.pin': '置顶',
-      'panel.tagAdd': '添加',
-      'panel.tagRemove': '移除标签',
-      'panel.tagPlaceholder': '新标签',
-      'panel.tagInvalid': '标签为空、过长或重复',
       'panel.import': '导入',
       'panel.export': '导出',
       'panel.exportAll': '导出全部（{count} 条）',
@@ -241,8 +232,10 @@ window.__ModuleLoader__.load({
 
     /**
      * 规范化便签实体（契约 C-10 字段集）；非法条目返回 null。
+     * v0.1.3（AC-04／D-17）：实体不含 tags——旧存量数据与旧版导出文件中的
+     * tags 字段在此静默丢弃（Q-11 裁决：内容字段无损，下次保存即清除）。
      * @param {unknown} raw - 原始值。
-     * @returns {object|null} {id, sessionId, content, tags, pinned, createdAt, updatedAt}。
+     * @returns {object|null} {id, sessionId, content, pinned, createdAt, updatedAt}。
      */
     function normalizeNote(raw) {
       if (!raw || typeof raw !== 'object') return null;
@@ -250,18 +243,10 @@ window.__ModuleLoader__.load({
       if (id === null) return null;
       const sessionId = typeof raw.sessionId === 'string' ? raw.sessionId : '';
       const content = typeof raw.content === 'string' ? raw.content : '';
-      const rawTags = Array.isArray(raw.tags) ? raw.tags : [];
-      const tags = [];
-      for (const tag of rawTags) {
-        if (typeof tag !== 'string') continue;
-        const trimmed = tag.trim();
-        if (trimmed.length === 0 || trimmed.length > TAG_MAX_LENGTH) continue;
-        if (!tags.includes(trimmed)) tags.push(trimmed);
-      }
       const pinned = raw.pinned === true;
       const createdAt = typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now();
       const updatedAt = typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : createdAt;
-      return { id, sessionId, content, tags, pinned, createdAt, updatedAt };
+      return { id, sessionId, content, pinned, createdAt, updatedAt };
     }
 
     /**
@@ -474,21 +459,19 @@ window.__ModuleLoader__.load({
 
     /**
      * 纯函数：过滤＋排序（FR-006、FR-009、FR-010）。
-     * 关键词大小写不敏感匹配 content；标签与置顶筛选；
+     * 关键词大小写不敏感匹配 content；置顶筛选（标签筛选随 v0.1.3／AC-04 移除）；
      * 排序置顶恒顶、其次 updatedAt 倒序、再 createdAt 倒序兜底。
      * @param {object[]} notes - 便签列表。
-     * @param {object} [filter] - {keyword, tag, pinnedOnly}。
+     * @param {object} [filter] - {keyword, pinnedOnly}。
      * @returns {object[]} 过滤排序后的新列表；不落存储。
      */
     function filterSortNotes(notes, filter) {
       const source = Array.isArray(notes) ? notes : [];
       const spec = filter && typeof filter === 'object' ? filter : {};
       const keyword = typeof spec.keyword === 'string' ? spec.keyword.trim().toLowerCase() : '';
-      const tag = typeof spec.tag === 'string' ? spec.tag : '';
       const pinnedOnly = spec.pinnedOnly === true;
       const matched = source.filter((note) => {
         if (keyword && !String(note.content || '').toLowerCase().includes(keyword)) return false;
-        if (tag && !(Array.isArray(note.tags) && note.tags.includes(tag))) return false;
         if (pinnedOnly && note.pinned !== true) return false;
         return true;
       });
@@ -504,23 +487,6 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 纯函数：聚合全部标签（派生实体；SRS 6.1 标签为派生）。
-     * @param {object[]} notes - 便签列表。
-     * @returns {string[]} 排序后的标签集合。
-     */
-    function allTagsOf(notes) {
-      const source = Array.isArray(notes) ? notes : [];
-      const set = new Set();
-      for (const note of source) {
-        if (!Array.isArray(note.tags)) continue;
-        for (const tag of note.tags) {
-          if (typeof tag === 'string' && tag.length > 0) set.add(tag);
-        }
-      }
-      return Array.from(set).sort();
-    }
-
-    /**
      * 纯函数：置顶便签（按 updatedAt 倒序）。
      * @param {object[]} notes - 便签列表。
      * @returns {object[]} 置顶子集。
@@ -532,24 +498,13 @@ window.__ModuleLoader__.load({
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     }
 
-    /** 标签数组相等判定（updateNote 实质变更检查用）。 */
-    function sameTags(a, b) {
-      const left = Array.isArray(a) ? a : [];
-      const right = Array.isArray(b) ? b : [];
-      if (left.length !== right.length) return false;
-      for (let i = 0; i < left.length; i += 1) {
-        if (left[i] !== right[i]) return false;
-      }
-      return true;
-    }
-
     /**
      * 创建便签快照 store：快照＋订阅＋同引用发布（未变不通知；HLD 5.2 规则 1）。
      * 动作依次「变更内存快照 → 持久化 → 发布」；写穿语义，持久化失败时
      * 保留内存状态并标记脏数据（HLD 5.3）。
      * @param {object} options - {adapter} 存储适配器。
      * @returns {object} store：getSnapshot／subscribe／load／createNote／
-     *   updateNote／deleteNote／togglePin／addTag／removeTag／importNotes。
+     *   updateNote／deleteNote／togglePin／importNotes。
      */
     function createNotesStore(options) {
       const adapter = options.adapter;
@@ -665,8 +620,7 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * 新建便签（FR-003）：唯一 id、所属会话、时间戳自动填充；
-       * 默认不置顶、无标签。
+       * 新建便签（FR-003）：唯一 id、所属会话、时间戳自动填充；默认不置顶。
        * @param {string} sessionId - 会话标识。
        * @param {string} content - 纯文本内容。
        * @returns {Promise<{ok: boolean, note?: object, reason?: string}>} 结果。
@@ -677,7 +631,6 @@ window.__ModuleLoader__.load({
           id: makeNoteId(),
           sessionId,
           content: String(content == null ? '' : content),
-          tags: [],
           pinned: false,
           createdAt: now,
           updatedAt: now,
@@ -694,11 +647,11 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * 更新便签内容与可选字段（FR-004、FR-007、FR-011 的底层动作）。
+       * 更新便签内容与可选字段（FR-004、FR-007 的底层动作；FR-011 标签随 v0.1.3 移除）。
        * 内容未变时跳过 updatedAt 推进与列表重排（AC-02／D-09；UX-011 部分）。
        * @param {string} sessionId - 会话标识。
        * @param {string} noteId - 便签 id。
-       * @param {object} patch - {content?, tags?, pinned?}。
+       * @param {object} patch - {content?, pinned?}。
        * @returns {Promise<{ok: boolean, skipped?: boolean, reason?: string}>} 结果。
        */
       async function updateNote(sessionId, noteId, patch) {
@@ -707,17 +660,14 @@ window.__ModuleLoader__.load({
         const current = snapshot.notes[index];
         const contentChanged =
           patch && typeof patch.content === 'string' && patch.content !== current.content;
-        const tagsChanged =
-          patch && Array.isArray(patch.tags) && !sameTags(current.tags, patch.tags);
         const pinnedChanged =
           patch && typeof patch.pinned === 'boolean' && patch.pinned !== current.pinned;
-        if (!contentChanged && !tagsChanged && !pinnedChanged) {
+        if (!contentChanged && !pinnedChanged) {
           // 无实际变更：不推进 updatedAt、不发布、不持久化（避免列表无谓重排）。
           return { ok: true, skipped: true };
         }
         const next = { ...current };
         if (contentChanged) next.content = patch.content;
-        if (tagsChanged) next.tags = patch.tags.slice();
         if (pinnedChanged) next.pinned = patch.pinned;
         next.updatedAt = Date.now();
         const notes = snapshot.notes.slice();
@@ -734,7 +684,7 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * 删除便签（FR-005）：置顶状态与标签引用随条目一并移除。
+       * 删除便签（FR-005）：条目随操作一并移除。
        * @param {string} sessionId - 会话标识。
        * @param {string} noteId - 便签 id。
        * @returns {Promise<{ok: boolean, reason?: string}>} 结果。
@@ -762,37 +712,6 @@ window.__ModuleLoader__.load({
         const current = snapshot.notes.find((item) => item.id === noteId);
         if (!current) return { ok: false, reason: 'not-found' };
         return updateNote(sessionId, noteId, { pinned: current.pinned !== true });
-      }
-
-      /**
-       * 附加标签（FR-011）：扁平字符串；长度上限与去重约束见 TAG_MAX_LENGTH。
-       * @param {string} sessionId - 会话标识。
-       * @param {string} noteId - 便签 id。
-       * @param {string} tag - 标签文本。
-       * @returns {Promise<{ok: boolean, reason?: string}>} invalid／duplicate／持久化原因。
-       */
-      async function addTag(sessionId, noteId, tag) {
-        const current = snapshot.notes.find((item) => item.id === noteId);
-        if (!current) return { ok: false, reason: 'not-found' };
-        const trimmed = typeof tag === 'string' ? tag.trim() : '';
-        if (trimmed.length === 0 || trimmed.length > TAG_MAX_LENGTH) return { ok: false, reason: 'invalid' };
-        if (current.tags.includes(trimmed)) return { ok: false, reason: 'duplicate' };
-        return updateNote(sessionId, noteId, { tags: current.tags.concat([trimmed]) });
-      }
-
-      /**
-       * 移除标签（FR-011）。
-       * @param {string} sessionId - 会话标识。
-       * @param {string} noteId - 便签 id。
-       * @param {string} tag - 标签文本。
-       * @returns {Promise<{ok: boolean, reason?: string}>} 结果。
-       */
-      async function removeTag(sessionId, noteId, tag) {
-        const current = snapshot.notes.find((item) => item.id === noteId);
-        if (!current) return { ok: false, reason: 'not-found' };
-        return updateNote(sessionId, noteId, {
-          tags: current.tags.filter((item) => item !== tag),
-        });
       }
 
       /**
@@ -829,8 +748,6 @@ window.__ModuleLoader__.load({
         updateNote,
         deleteNote,
         togglePin,
-        addTag,
-        removeTag,
         importNotes,
       };
     }
@@ -873,7 +790,11 @@ window.__ModuleLoader__.load({
         return { ok: false, reason: 'bad-json' };
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ok: false, reason: 'bad-json' };
-      if (parsed.schemaVersion !== SCHEMA_VERSION) return { ok: false, reason: 'bad-version' };
+      // v0.1.3（AC-04／Q-11）：旧版 v1 文件可导入，其 tags 字段经规范化静默丢弃。
+      if (parsed.schemaVersion !== SCHEMA_VERSION
+        && !IMPORTABLE_LEGACY_VERSIONS.includes(parsed.schemaVersion)) {
+        return { ok: false, reason: 'bad-version' };
+      }
       if (!Array.isArray(parsed.notes)) return { ok: false, reason: 'no-notes' };
       const notes = [];
       for (const item of parsed.notes) {
@@ -1352,7 +1273,6 @@ window.__ModuleLoader__.load({
       'border-bottom:1px solid var(--dsw-alias-separator-primary);align-items:center;}',
       '.dn-panel-search{padding:8px 12px 0;}',
       '.dn-panel-filters{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;}',
-      '.dn-filters-none{font-size:11px;color:var(--dsw-alias-label-tertiary);}',
       '.dn-panel-body{flex:1;min-height:0;overflow-y:auto;position:relative;}',
       '.dn-note-list{display:flex;flex-direction:column;}',
       '.dn-row{display:flex;align-items:center;gap:6px;padding:6px 12px;',
@@ -1364,14 +1284,6 @@ window.__ModuleLoader__.load({
       'overflow:hidden;text-overflow:ellipsis;}',
       '.dn-row-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);display:flex;gap:6px;align-items:center;flex-wrap:wrap;}',
       '.dn-row-pin{color:var(--dsw-alias-brand-primary);display:inline-flex;}',
-      '.dn-tag-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--dsw-alias-border-l2);',
-      'background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);border-radius:10px;',
-      'padding:1px 8px;font-size:11px;cursor:pointer;font-family:inherit;}',
-      '.dn-tag-chip-active{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);}',
-      '.dn-tag-chip-static{cursor:default;}',
-      '.dn-tag-remove{border:none;background:transparent;color:var(--dsw-alias-label-tertiary);',
-      'cursor:pointer;padding:0 2px;font-size:11px;line-height:1;}',
-      '.dn-tag-remove:hover{color:var(--dsw-alias-label-error);}',
       '.dn-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 16px;text-align:center;}',
       '.dn-empty-title{font-size:13px;color:var(--dsw-alias-label-primary);}',
       '.dn-empty-body{font-size:12px;color:var(--dsw-alias-label-tertiary);}',
@@ -1380,8 +1292,6 @@ window.__ModuleLoader__.load({
       '.dn-state-error{color:var(--dsw-alias-label-error);}',
       '.dn-editor{border-top:1px solid var(--dsw-alias-separator-primary);padding:10px 12px;',
       'display:flex;flex-direction:column;gap:8px;}',
-      '.dn-editor-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}',
-      '.dn-tag-add{display:inline-flex;gap:4px;align-items:center;min-width:140px;flex:1;}',
       '.dn-editor-actions{display:flex;gap:6px;align-items:center;}',
       '.dn-editor-spacer{flex:1;}',
       '.dn-import-preview{margin:8px 12px;padding:8px;border:1px solid var(--dsw-alias-border-l2);',
@@ -1397,12 +1307,14 @@ window.__ModuleLoader__.load({
       '.dn-toast-text{flex:1;}',
       '.dn-toast-close{border:none;background:transparent;color:var(--dsw-alias-label-tertiary);',
       'cursor:pointer;padding:0 2px;font-size:13px;line-height:1;}',
-      '.dn-dock-entry{display:inline-flex;align-items:center;}',
-      '.dn-entry-button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--dsw-alias-border-l2);',
-      'background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);border-radius:6px;',
-      'padding:3px 8px;font-size:12px;cursor:pointer;font-family:inherit;}',
+      '.dn-entry{display:inline-flex;align-items:center;}',
+      // 纯图标入口（AC-03）：无文本子件；无边框形态（v0.1.3 优化）——透明背景，
+      // hover／打开态以背景与品牌色高亮；打开态 aria-expanded 同步（无障碍不受影响）。
+      '.dn-entry-button{display:inline-flex;align-items:center;border:none;background:transparent;',
+      'color:var(--dsw-alias-label-secondary);border-radius:6px;',
+      'padding:3px 6px;font-size:12px;cursor:pointer;font-family:inherit;}',
       '.dn-entry-button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);}',
-      '.dn-entry-button-open{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);}',
+      '.dn-entry-button-open{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-brand-primary);}',
       '.dn-entry-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px;}',
       '.dn-pinned-strip{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:2px 0;}',
       '.dn-pinned-item{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--dsw-alias-border-l2);',
@@ -1544,34 +1456,6 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 标签片：筛选切换态或静态展示态（编辑区可移除）。
-     * @param {object} props - {tag, active, onToggle, onRemove, removeLabel, static}。
-     */
-    function TagChip(props) {
-      const spec = props || {};
-      if (spec.static === true) {
-        return h('span', { className: 'dn-tag-chip dn-tag-chip-static' },
-          h('span', null, spec.tag),
-          typeof spec.onRemove === 'function'
-            ? h('button', {
-              type: 'button',
-              className: 'dn-tag-remove',
-              'aria-label': spec.removeLabel,
-              title: spec.removeLabel,
-              onClick: () => spec.onRemove(spec.tag),
-            }, '\u00d7')
-            : null);
-      }
-      const active = spec.active === true;
-      return h('button', {
-        type: 'button',
-        className: 'dn-tag-chip' + (active ? ' dn-tag-chip-active' : ''),
-        'aria-pressed': active ? 'true' : 'false',
-        onClick: spec.onToggle,
-      }, spec.tag);
-    }
-
-    /**
      * 空态引导：标题、正文与可选动作（FR-006、FR-009 空结果引导）。
      * @param {object} props - {title, body, action}。
      */
@@ -1694,16 +1578,21 @@ window.__ModuleLoader__.load({
 
     /* ---- 图标字形（内联 SVG，继承 currentColor） ---- */
 
-    /** 便签字形。 */
-    function NoteGlyphIcon(props) {
+    /**
+     * 便签品牌字形：内联 icon.svg  artwork（与插件清单图标同形，v0.1.3 优化）。
+     * 装饰元素，自有色板——R-08 豁免在 icon.svg 源注释声明，此处同步标注；
+     * 与 icon.svg 为同源双写：改其一须同步其二（图标路径为唯一事实源）。
+     * @param {object} props - {size} 渲染宽高（像素）。
+     */
+    function NoteBrandIcon(props) {
       const size = (props && props.size) || 14;
       return h('svg', {
-        viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': true,
+        viewBox: '0 0 64 64', width: size, height: size, 'aria-hidden': true,
         style: { display: 'block', flex: 'none' },
       },
-        h('path', { d: 'M2.5 2.5h11v8l-3 3h-8z', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinejoin: 'round' }),
-        h('path', { d: 'M13.5 10.5h-3v3', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4 }),
-        h('path', { d: 'M5 6h6M5 9h3.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }));
+        h('path', { d: 'M12 6h34a4 4 0 0 1 4 4v32L36 58H12a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z', fill: '#ffd666' }),
+        h('path', { d: 'M50 42 36 58V42z', fill: '#f0b429' }),
+        h('path', { d: 'M18 20h22M18 28h22M18 36h13', fill: 'none', stroke: '#8c6d1f', strokeWidth: 3, strokeLinecap: 'round' }));
     }
 
     /** 置顶字形。 */
@@ -1776,7 +1665,6 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dn-row-summary' }, summarizeNote(note, t)),
           h('span', { className: 'dn-row-meta' },
             note.pinned === true ? h('span', { className: 'dn-row-pin', title: t('panel.rowPin') }, h(PinGlyphIcon, { size: 11 })) : null,
-            (note.tags || []).map((tag) => h(TagChip, { key: tag, tag, static: true })),
             h('span', null, formatTimestamp(note.updatedAt)))),
         h(IconButton, {
           label: note.pinned === true ? t('panel.rowUnpin') : t('panel.rowPin'),
@@ -1795,13 +1683,12 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 便签编辑区（FR-004、FR-007、FR-011、FR-014）：纯文本编辑、标签增删、
-     * 置顶开关、删除/发送/保存。保存时机为编辑防抖自动持久化（AC-02／D-09）；
-     * hasUnsaved 时保存钮显示未保存指示（圆点＋aria 文本）。
+     * 便签编辑区（FR-004、FR-007、FR-014；FR-011 标签随 v0.1.3／AC-04 移除）：
+     * 纯文本编辑、置顶开关、删除/发送/保存。保存时机为编辑防抖自动持久化
+     * （AC-02／D-09）；hasUnsaved 时保存钮显示未保存指示（圆点＋aria 文本）。
      * 发送所见即所得：onSend 由调用方以当前草稿内容执行（UX-001）。
-     * @param {object} props - {note, draft, tagInput, hasUnsaved, t, onDraftChange,
-     *   onTagInputChange, onAddTag, onRemoveTag, onTogglePin, onSave, onDelete,
-     *   onSend, onClose}。
+     * @param {object} props - {note, draft, hasUnsaved, t, onDraftChange,
+     *   onTogglePin, onSave, onDelete, onSend, onClose}。
      */
     function NoteEditor(props) {
       const spec = props || {};
@@ -1814,8 +1701,6 @@ window.__ModuleLoader__.load({
           areaRef.current.focus();
         }
       }, []);
-      const tagText = String(spec.tagInput || '').trim();
-      const canAddTag = tagText.length > 0 && tagText.length <= TAG_MAX_LENGTH;
       const hasUnsaved = spec.hasUnsaved === true;
       return h('div', { className: 'dn-editor' },
         h(TextArea, {
@@ -1826,29 +1711,6 @@ window.__ModuleLoader__.load({
           label: t('panel.editorLabel'),
           rows: 5,
         }),
-        h('div', { className: 'dn-editor-tags' },
-          ((spec.note && spec.note.tags) || []).map((tag) => h(TagChip, {
-            key: tag,
-            tag,
-            static: true,
-            onRemove: () => spec.onRemoveTag(tag),
-            removeLabel: t('panel.tagRemove'),
-          })),
-          h('span', { className: 'dn-tag-add' },
-            h(TextInput, {
-              value: spec.tagInput,
-              onChange: spec.onTagInputChange,
-              placeholder: t('panel.tagPlaceholder'),
-              label: t('panel.tagAdd'),
-              maxLength: TAG_MAX_LENGTH,
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  if (canAddTag) spec.onAddTag();
-                }
-              },
-            }),
-            h(Button, { label: t('panel.tagAdd'), onClick: spec.onAddTag, disabled: !canAddTag }))),
         h('div', { className: 'dn-editor-actions' },
           h(Switch, {
             checked: spec.note && spec.note.pinned === true,
@@ -1871,10 +1733,11 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * dock 入口（FR-001）：管理面板唯一入口；同步当前会话与 inputActions 引用。
+     * 工具行入口（FR-001 修订，v0.1.3／AC-03）：管理面板唯一入口，纯图标形态；
+     * 同步当前会话与 inputActions 引用。
      * @param {object} props - 槽位标准 props：{sessionId, inputActions, t, useDocumentPortal}。
      */
-    function DockEntry(props) {
+    function NoteEntryButton(props) {
       const spec = props || {};
       const t = resolveT(spec);
       const ui = runtime.ui;
@@ -1896,7 +1759,7 @@ window.__ModuleLoader__.load({
       // 面板关闭态的提示条经宿主 portal 机制挂载（R-09：宿主 portal 不计为直接追加）。
       const Portal = typeof spec.useDocumentPortal === 'function' ? spec.useDocumentPortal() : null;
       const toastNode = open ? null : h(FeedbackToast, { toast: runtime.toast, t, variant: 'fixed' });
-      return h('div', { className: 'dn-dock-entry' },
+      return h('div', { className: 'dn-entry' },
         h(PluginStyles),
         h('button', {
           type: 'button',
@@ -1909,8 +1772,9 @@ window.__ModuleLoader__.load({
             else openPanelFrom(event.currentTarget);
           },
         },
-          h(NoteGlyphIcon, { size: 14 }),
-          h('span', null, t('entry.label'))),
+          // 纯图标（AC-03）：无障碍名称经 aria-label 承载，不再内联可见文本；
+          // 品牌字形（v0.1.3 优化）：与插件图标同形，状态高亮由按钮背景承载。
+          h(NoteBrandIcon, { size: 20 })),
         toastNode != null ? (Portal != null ? h(Portal, null, toastNode) : toastNode) : null);
     }
 
@@ -1929,7 +1793,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (sessionId) ui.setCurrentSessionId(sessionId);
       }, [sessionId]);
-      // 与 dock 入口互为备份的 inputActions 同步（任一占用组件在渲染/effect 写入）。
+      // 与入口组件互为备份的 inputActions 同步（任一占用组件在渲染/effect 写入；AC-03）。
       React.useEffect(() => {
         runtime.bridge.setActions(inputActions);
       }, [inputActions]);
@@ -1961,7 +1825,7 @@ window.__ModuleLoader__.load({
     /**
      * 浮层管理面板（FR-002～FR-014 主视图）：注册于 shell.overlay。
      * 关闭态渲染空节点（C-16）；打开态根节点声明 pointer-events（C-16）；
-     * 会话标识取自 uiStore（由 dock 占用组件写入；shell.overlay 无输入类 props）。
+     * 会话标识取自 uiStore（由入口／快捷条占用组件写入；shell.overlay 无输入类 props）。
      * 自动保存（AC-02／D-09）：编辑防抖持久化、切换/收起/关闭落盘、
      * 空便签弃用清理、未保存指示、内容未变跳过更新。
      * 删除轻确认（AC-01／D-08）：ConfirmDialog 叠加层，焦点管理与归还。
@@ -1985,12 +1849,10 @@ window.__ModuleLoader__.load({
       // 局部 UI 状态（HLD 5.2 第三层）：搜索词、筛选、选择集、导入预览、编辑草稿、删除确认。
       const [keywordInput, setKeywordInput] = React.useState('');
       const [keyword, setKeyword] = React.useState('');
-      const [tagFilter, setTagFilter] = React.useState('');
       const [pinnedOnly, setPinnedOnly] = React.useState(false);
       const [selectedIds, setSelectedIds] = React.useState(() => new Set());
       const [importPreview, setImportPreview] = React.useState(null);
       const [draft, setDraft] = React.useState('');
-      const [tagInput, setTagInput] = React.useState('');
       const [confirmDeleteId, setConfirmDeleteId] = React.useState(null);
       const rootRef = React.useRef(null);
       const cardRef = React.useRef(null);
@@ -2025,14 +1887,13 @@ window.__ModuleLoader__.load({
       }, [panelOpen]);
 
       // 关闭时重置筛选、选择集与导入预览（组件保持挂载）。
-      // 编辑草稿、标签输入与 activeNoteId 跨开合保留（AC-02 裁决后的可辩护行为）。
+      // 编辑草稿与 activeNoteId 跨开合保留（AC-02 裁决后的可辩护行为）。
       // 关闭时落盘未保存草稿并弃用清理空便签（UX-003、UX-004）。
       // editorFocusRequest 一并清除，避免新建标记残留到下次打开。
       React.useEffect(() => {
         if (panelOpen) return undefined;
         setKeywordInput('');
         setKeyword('');
-        setTagFilter('');
         setPinnedOnly(false);
         setSelectedIds((previous) => (previous.size === 0 ? previous : new Set()));
         setImportPreview(null);
@@ -2058,7 +1919,6 @@ window.__ModuleLoader__.load({
           ? notesState.notes.find((item) => item.id === activeNoteId) || null
           : null;
         setDraft(note ? String(note.content || '') : '');
-        setTagInput('');
       }, [activeNoteId]);
 
       // 编辑防抖自动持久化（AC-02／D-09）：内容变化后 AUTO_SAVE_DEBOUNCE_MS 落盘。
@@ -2087,7 +1947,6 @@ window.__ModuleLoader__.load({
       function resetFilters() {
         setKeywordInput('');
         setKeyword('');
-        setTagFilter('');
         setPinnedOnly(false);
       }
 
@@ -2215,25 +2074,6 @@ window.__ModuleLoader__.load({
         if (!result.ok && result.reason !== 'not-found') toast.report('error', storageToastKey(result.reason));
       }
 
-      /** 附加标签（FR-011）。 */
-      async function handleAddTag(noteId) {
-        if (!sessionId) return;
-        const result = await store.addTag(sessionId, noteId, tagInput);
-        if (result.ok) setTagInput('');
-        else if (result.reason === 'invalid' || result.reason === 'duplicate') {
-          toast.report('error', 'panel.tagInvalid');
-        } else {
-          toast.report('error', storageToastKey(result.reason));
-        }
-      }
-
-      /** 移除标签（FR-011）。 */
-      async function handleRemoveTag(noteId, tag) {
-        if (!sessionId) return;
-        const result = await store.removeTag(sessionId, noteId, tag);
-        if (!result.ok && result.reason !== 'not-found') toast.report('error', storageToastKey(result.reason));
-      }
-
       /** 切换行选择（导出所选范围用；FR-012）。 */
       function handleToggleSelect(noteId) {
         setSelectedIds((previous) => {
@@ -2332,9 +2172,8 @@ window.__ModuleLoader__.load({
       if (!panelOpen) return null; // 关闭态渲染空节点（C-16）
 
       const allNotes = notesState.notes;
-      const tags = allTagsOf(allNotes);
-      const visible = filterSortNotes(allNotes, { keyword, tag: tagFilter, pinnedOnly });
-      const filtersActive = keyword.length > 0 || tagFilter.length > 0 || pinnedOnly;
+      const visible = filterSortNotes(allNotes, { keyword, pinnedOnly });
+      const filtersActive = keyword.length > 0 || pinnedOnly;
       const exportLabel = selectedIds.size > 0
         ? t('panel.exportSelected', { count: selectedIds.size })
         : t('panel.exportAll', { count: allNotes.length });
@@ -2427,15 +2266,8 @@ window.__ModuleLoader__.load({
               placeholder: t('panel.searchPlaceholder'),
               label: t('panel.searchPlaceholder'),
             })),
-          // 筛选区（FR-010、FR-011 派生标签集合）
+          // 筛选区（FR-010；标签筛选随 v0.1.3／AC-04 移除）
           h('div', { className: 'dn-panel-filters' },
-            tags.map((tag) => h(TagChip, {
-              key: tag,
-              tag,
-              active: tagFilter === tag,
-              onToggle: () => setTagFilter(tagFilter === tag ? '' : tag),
-            })),
-            tags.length === 0 ? h('span', { className: 'dn-filters-none' }, t('panel.noTags')) : null,
             h(Switch, {
               checked: pinnedOnly,
               label: t('panel.filterPinned'),
@@ -2463,19 +2295,15 @@ window.__ModuleLoader__.load({
             : null,
           // 列表区（FR-006）
           h('div', { className: 'dn-panel-body' }, renderBody()),
-          // 编辑区（FR-004、FR-007、FR-011、FR-014；自动保存 AC-02、删除确认 AC-01）
+          // 编辑区（FR-004、FR-007、FR-014；自动保存 AC-02、删除确认 AC-01）
           activeNote != null
             ? h(NoteEditor, {
               key: activeNote.id,
               note: activeNote,
               draft,
-              tagInput,
               hasUnsaved: draft !== String(activeNote.content || ''),
               t,
               onDraftChange: (event) => setDraft(event.currentTarget.value),
-              onTagInputChange: (event) => setTagInput(event.currentTarget.value),
-              onAddTag: () => handleAddTag(activeNote.id),
-              onRemoveTag: (tag) => handleRemoveTag(activeNote.id, tag),
               onTogglePin: () => handleTogglePin(activeNote.id),
               onSave: handleSave,
               onDelete: (event) => requestDelete(activeNote.id, event && event.currentTarget),
@@ -2493,7 +2321,8 @@ window.__ModuleLoader__.load({
      * ==================================================================== */
 
     /**
-     * 插件注册：locale 字典注册、运行时实例构建、两槽位注入与注册。
+     * 插件注册：locale 字典注册、运行时实例构建、三槽位注入与注册
+     * （conversation.input.right／conversation.composer.dock／shell.overlay；AC-03）。
      * 全部资源在所属效果中登记并随上下文清理（注册即效果，HLD 1.3 第 2 条）。
      * @param {object} ctx - 客户端 cordis 上下文。
      */
@@ -2515,14 +2344,14 @@ window.__ModuleLoader__.load({
       runtime.bridge = createSendBridge();
       runtime.toast = createToastSource();
 
-      // dock 入口（FR-001）；order 暂定，安装后实机核验。
-      ctx.slots.inject(SLOT_DOCK, () => ctx.slots.register({
-        name: SLOT_DOCK,
+      // 工具行入口（FR-001 修订，v0.1.3／AC-03）；order 暂定，安装后实机核验。
+      ctx.slots.inject(SLOT_INPUT_RIGHT, () => ctx.slots.register({
+        name: SLOT_INPUT_RIGHT,
         id: ID_ENTRY,
         order: ORDER_ENTRY,
         label: () => (typeof runtime.t === 'function' ? runtime.t('entry.label') : 'entry.label'),
         locale: LOCALE_NS,
-      }, DockEntry));
+      }, NoteEntryButton));
 
       // 置顶快捷条（FR-008）。
       ctx.slots.inject(SLOT_DOCK, () => ctx.slots.register({
@@ -2558,11 +2387,11 @@ window.__ModuleLoader__.load({
         CAPACITY_LIMIT_BYTES,
         SEARCH_DEBOUNCE_MS,
         AUTO_SAVE_DEBOUNCE_MS,
-        TAG_MAX_LENGTH,
         PINNED_STRIP_LIMIT,
         TOAST_DISMISS_MS,
         LOCALE_NS,
         SLOT_DOCK,
+        SLOT_INPUT_RIGHT,
         SLOT_OVERLAY,
         ID_ENTRY,
         ID_STRIP,
@@ -2577,7 +2406,6 @@ window.__ModuleLoader__.load({
         createSendBridge,
         createToastSource,
         filterSortNotes,
-        allTagsOf,
         pinnedNotesOf,
         serializeExport,
         parseImport,

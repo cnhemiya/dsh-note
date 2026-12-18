@@ -1,4 +1,4 @@
-// 单元测试：searchFilter 纯函数（HLD 4.3；FR-006、FR-009、FR-010）。
+// 单元测试：searchFilter 纯函数（HLD 4.3；FR-006、FR-009、FR-010；FR-011 标签随 v0.1.3／AC-04 移除）。
 import { describe, it, expect } from 'vitest';
 import { createModuleInstance } from '../fixtures/clientHarness.js';
 
@@ -9,7 +9,6 @@ function note(id, overrides) {
     id,
     sessionId: 's1',
     content: 'content',
-    tags: [],
     pinned: false,
     createdAt: 1,
     updatedAt: 10,
@@ -40,26 +39,26 @@ describe('filterSortNotes：关键词匹配', () => {
   });
 });
 
-describe('filterSortNotes：标签与置顶筛选', () => {
+describe('filterSortNotes：置顶筛选（标签筛选随 AC-04 移除）', () => {
   const notes = [
-    note('a', { tags: ['work'], content: 'hello work' }),
-    note('b', { tags: ['work', 'home'], pinned: true, content: 'hello home' }),
-    note('c', { tags: ['home'], content: 'hello other' }),
+    note('a', { content: 'hello work' }),
+    note('b', { pinned: true, content: 'hello home' }),
+    note('c', { content: 'hello other' }),
   ];
-
-  it('标签筛选', () => {
-    expect(seam.filterSortNotes(notes, { tag: 'home' }).map((n) => n.id).sort()).toEqual(['b', 'c']);
-    expect(seam.filterSortNotes(notes, { tag: 'missing' })).toEqual([]);
-  });
 
   it('仅看置顶', () => {
     expect(seam.filterSortNotes(notes, { pinnedOnly: true }).map((n) => n.id)).toEqual(['b']);
   });
 
-  it('关键词＋标签＋置顶组合生效', () => {
-    expect(seam.filterSortNotes(notes, { keyword: 'home', tag: 'home', pinnedOnly: true }).map((n) => n.id)).toEqual(['b']);
-    // keyword 'work' 命中 a/b 的内容、tag 'home' 命中 b/c、置顶命中 b——交集为空。
-    expect(seam.filterSortNotes(notes, { keyword: 'work', tag: 'home', pinnedOnly: true })).toEqual([]);
+  it('关键词＋置顶组合生效', () => {
+    expect(seam.filterSortNotes(notes, { keyword: 'home', pinnedOnly: true }).map((n) => n.id)).toEqual(['b']);
+    // keyword 'work' 命中 a 的内容、置顶命中 b——交集为空。
+    expect(seam.filterSortNotes(notes, { keyword: 'work', pinnedOnly: true })).toEqual([]);
+  });
+
+  it('旧 tag 参数不再过滤（AC-04）', () => {
+    const withTags = [note('a', { tags: ['work'] }), note('b', { tags: ['home'] })];
+    expect(seam.filterSortNotes(withTags, { tag: 'home' })).toHaveLength(2);
   });
 });
 
@@ -91,20 +90,8 @@ describe('filterSortNotes：排序', () => {
   });
 });
 
-describe('allTagsOf：标签聚合', () => {
-  it('并集去重并排序', () => {
-    const notes = [
-      note('a', { tags: ['b', 'a'] }),
-      note('b', { tags: ['a', 'c'] }),
-      note('c', { tags: [] }),
-    ];
-    expect(seam.allTagsOf(notes)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('非数组输入返回空集；忽略非法标签', () => {
-    expect(seam.allTagsOf(null)).toEqual([]);
-    expect(seam.allTagsOf([note('a', { tags: [1, '', null, 'ok'] })])).toEqual(['ok']);
-  });
+it('allTagsOf 已移除（AC-04）', () => {
+  expect(seam.allTagsOf).toBeUndefined();
 });
 
 describe('pinnedNotesOf：置顶子集', () => {

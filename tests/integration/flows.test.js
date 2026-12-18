@@ -24,17 +24,17 @@ describe('注册层（T-004 验收）', () => {
     expect(mod.inject).toEqual(['slots', 'locale']);
   });
 
-  it('三个自有 id 注册于两槽位，order 为暂定值（C-08）', () => {
+  it('三个自有 id 注册于三槽位，order 为暂定值（C-08；v0.1.3 修订 AC-03）', () => {
     const { fake } = applyPlugin();
     const injections = fake.registrations.filter((r) => r.kind === 'inject');
     expect(injections.map((r) => r.slot)).toEqual([
-      'conversation.composer.dock',
+      'conversation.input.right',
       'conversation.composer.dock',
       'shell.overlay',
     ]);
     const regs = fake.registrations.filter((r) => r.kind === 'register');
     const byId = Object.fromEntries(regs.map((r) => [r.opts.id, r]));
-    expect(byId['note-entry'].opts.name).toBe('conversation.composer.dock');
+    expect(byId['note-entry'].opts.name).toBe('conversation.input.right');
     expect(byId['note-entry'].opts.order).toBe(2);
     expect(byId['note-pinned-strip'].opts.name).toBe('conversation.composer.dock');
     expect(byId['note-pinned-strip'].opts.order).toBe(3);
@@ -120,10 +120,10 @@ describe('端到端：会话切换重载与旧快照丢弃（C-12）', () => {
   beforeEach(() => {
     storage = createMemoryStorage();
     storage.raw.set('dsh-note:s:s1', JSON.stringify({
-      notes: [{ id: 'a1', sessionId: 's1', content: 'one', tags: [], pinned: false, createdAt: 1, updatedAt: 1 }],
+      notes: [{ id: 'a1', sessionId: 's1', content: 'one', pinned: false, createdAt: 1, updatedAt: 1 }],
     }));
     storage.raw.set('dsh-note:s:s2', JSON.stringify({
-      notes: [{ id: 'a2', sessionId: 's2', content: 'two', tags: [], pinned: false, createdAt: 1, updatedAt: 2 }],
+      notes: [{ id: 'a2', sessionId: 's2', content: 'two', pinned: false, createdAt: 1, updatedAt: 2 }],
     }));
     restore = stubLocalStorage(storage);
   });
@@ -166,7 +166,7 @@ describe('端到端：导入 plan→apply→存储状态全链路（FR-013）', 
   beforeEach(() => {
     storage = createMemoryStorage();
     storage.raw.set('dsh-note:s:s1', JSON.stringify({
-      notes: [{ id: 'a', sessionId: 's1', content: 'local-a', tags: [], pinned: false, createdAt: 1, updatedAt: 10 }],
+      notes: [{ id: 'a', sessionId: 's1', content: 'local-a', pinned: false, createdAt: 1, updatedAt: 10 }],
     }));
     restore = stubLocalStorage(storage);
   });
@@ -180,14 +180,14 @@ describe('端到端：导入 plan→apply→存储状态全链路（FR-013）', 
     await app.runtime.store.load('s1');
     const existing = app.runtime.store.getSnapshot().notes;
 
-    // 构造导出文件（模拟另一会话导出）
-    const exported = seam.serializeExport({
-      sessionId: 'other',
-      notes: [
-        { id: 'a', sessionId: 'other', content: 'imported-a', tags: ['imp'], pinned: false, createdAt: 1, updatedAt: 99 },
-        { id: 'z', sessionId: 'other', content: 'imported-z', tags: [], pinned: false, createdAt: 1, updatedAt: 5 },
-      ],
-    });
+      // 构造导出文件（模拟另一会话导出）；首条保留 tags 为旧形态条目，规范化忽略（AC-04）。
+      const exported = seam.serializeExport({
+        sessionId: 'other',
+        notes: [
+          { id: 'a', sessionId: 'other', content: 'imported-a', tags: ['imp'], pinned: false, createdAt: 1, updatedAt: 99 },
+          { id: 'z', sessionId: 'other', content: 'imported-z', pinned: false, createdAt: 1, updatedAt: 5 },
+        ],
+      });
     const parsed = seam.parseImport(exported);
     expect(parsed.ok).toBe(true);
 
@@ -216,7 +216,7 @@ describe('端到端：导入 plan→apply→存储状态全链路（FR-013）', 
     const app = applyPlugin();
     await app.runtime.store.load('s1');
     const result = await app.runtime.store.importNotes('s1', [
-      { id: 'a', sessionId: 'other', content: 'imported-a', tags: [], pinned: false, createdAt: 1, updatedAt: 99 },
+      { id: 'a', sessionId: 'other', content: 'imported-a', pinned: false, createdAt: 1, updatedAt: 99 },
     ], 'skip');
     expect(result.applied).toBe(0);
     expect(result.skipped).toBe(1);
