@@ -1,18 +1,20 @@
 # dsh-note
 
+语言：中文 | [English](README.en.md) · [GitHub](https://github.com/cnhemiya/dsh-note)
+
+[![Version](https://img.shields.io/badge/version-0.1.3-blue)](https://github.com/cnhemiya/dsh-note/releases)
+[![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
+
 > 与 AI 对话时随手记——嵌入会话区的便签，一键送到对话里。
 
 dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文本便签，并把内容发送到当前对话供 AI 直接使用。纯前端实现，数据只留在浏览器——记录时不必切换工具，笔记的去向也完全由你掌控。
 
-[![Version](https://img.shields.io/badge/version-0.1.2-blue)](https://github.com/cnhemiya/dsh-note/releases)
-[![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
-
 ## ✨ 特性
 
-- **嵌入会话区**：会话输入区 dock 提供便签入口与置顶快捷条——不离开对话即可记录。
+- **嵌入会话区**：输入框工具行右侧的便签图标入口，输入卡片下方的 dock 置顶快捷条——不离开对话即可记录与取用。
 - **无脑记录**：500ms 防抖自动保存、未保存指示；删除经轻确认对话框；弃用的空便签自动清理。
-- **快速取用**：关键词大小写不敏感搜索，标签与置顶状态组合筛选，置顶便签恒在顶部。
+- **快速取用**：关键词大小写不敏感搜索、「仅看置顶」筛选，置顶便签恒在顶部。
 - **送到对话**：便签内容插入当前会话输入区（不自动发送），AI 即可基于它工作——编辑区发送以当前草稿为准，所见即所得。
 - **数据归你**：JSON 导入导出备份与迁移；无网络、无埋点，数据不离开浏览器。
 
@@ -20,7 +22,7 @@ dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文
 
 前提：DSH 0.3.0-rc.2 或兼容版本（`engines.dsh` 下界 `^0.3.0-rc.2`）。
 
-**插件管理安装（本地目录）**：在 DSH 插件管理中添加本目录（本地目录安装，plugin_manager 的 `install_bundle`）。安装后默认启用，输入框下方 dock 出现便签入口。
+**插件管理安装（本地目录）**：在 DSH 插件管理中添加本目录（本地目录安装，plugin_manager 的 `install_bundle`）。安装后默认启用，输入框工具行出现便签图标入口。
 
 **源码安装**：
 
@@ -39,18 +41,18 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 
 ## 🚀 快速开始
 
-1. 打开任意会话——会话输入区下方 dock 出现「便签」入口。
+1. 打开任意会话——输入框工具行右侧出现便签图标入口。
 2. 点击入口打开管理面板，点「新建便签」输入内容——500ms 后自动保存，保存钮短暂显示未保存指示。
 3. 置顶一条重要便签——它恒在列表顶部并出现在 dock 快捷条。
 4. 点「发送到对话」——便签内容进入输入区，按下发送，AI 即可看到。
 
 ## 📖 使用说明
 
-- **入口与面板**：点击 dock 入口打开浮层管理面板（列表、搜索筛选、编辑区、导入导出）；Escape 关闭。
+- **入口与面板**：点击工具行入口打开浮层管理面板（列表、搜索筛选、编辑区、导入导出）；Escape 关闭。入口为无边框图标按钮，面板打开时以背景高亮标识。
 - **记录**：新建后输入即自动保存；切换便签或收起编辑区会先落盘；弃用的空便签在关闭时自动清理。
 - **删除**：点删除钮先经确认对话框——确认删除，取消或 Escape 保留并归还焦点。
 - **置顶与快捷条**：置顶便签恒在列表顶部并出现在 dock 快捷条；点击快捷条条目打开该便签，旁侧按钮直接发送到对话。
-- **搜索与标签**：关键词搜索；按标签与置顶状态筛选；标签在编辑区增删。
+- **搜索与筛选**：关键词搜索；「仅看置顶」开关；两者组合生效，可一键重置。
 - **导入导出**：操作区导出当前会话便签（全量或所选）为 JSON；导入先预览数量与冲突明细（同 id 且版本不同），再选择覆盖或跳过。
 - **发送到对话**：便签内容插入当前会话输入区（不自动发送），由你随后发送；编辑区发送以当前草稿为准（所见即所得），行与快捷条发送已保存内容。
 
@@ -69,17 +71,23 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 - 换浏览器或清缓存丢数据（备份方式见上）。
 - 便签会话内独立，不跨会话共享。
 - AI 联动仅「发送到对话」；agent 不主动读写便签。
-- 纯文本，无 Markdown；仅标签，无文件夹层级。
-- 无 dock 入口快捷创建（仅面板新建路径）；无行级标签管理（标签经编辑区管理）。
+- 纯文本，无 Markdown；平面便签（无标签、无文件夹层级）。
+- 无 dock 入口快捷创建（仅面板新建路径）。
 
 完整清单与接受理由见 [docs/spec/known-limitations.md](docs/spec/known-limitations.md)。
+
+## 📝 v0.1.3 变更
+
+- 便签入口由输入卡片下方 dock 区移至**输入框工具行右侧**，改为无边框纯图标形态（图标与插件图标同形）。
+- **标签功能整体移除**（界面简化）：便签不再有标签，筛选保留关键词与仅看置顶；旧版便签与旧版导出文件导入兼容（标签字段自动忽略）。
+- 行为变更明细见[行为变更日志](docs/spec/behavior-changes.md)（AC-03／AC-04）。
 
 ## 🛠️ 开发指南
 
 本项目无构建步骤——client.js 为纯 JavaScript 单文件（React.createElement），宿主半为空 apply。
 
 ```bash
-npm test                        # 测试（Vitest＋jsdom，148 例）
+npm test                        # 测试（Vitest＋jsdom，149 例）
 python3 scripts/doc_guard.py    # 文档门禁快检；--full 另含负向夹具对账
 ```
 
