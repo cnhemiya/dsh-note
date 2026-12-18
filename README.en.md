@@ -2,7 +2,7 @@
 
 Language: [中文](README.md) | English · [GitHub](https://github.com/cnhemiya/dsh-note)
 
-[![Version](https://img.shields.io/badge/version-0.1.3-blue)](https://github.com/cnhemiya/dsh-note/releases)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/cnhemiya/dsh-note/releases)
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
 
@@ -10,12 +10,15 @@ Language: [中文](README.md) | English · [GitHub](https://github.com/cnhemiya/
 
 dsh-note is a sticky-notes plugin for DeepSeek Harness (DSH): record plain-text notes inside a session and send their content to the current conversation for the AI to use directly. Pure front-end implementation; data stays in your browser — no need to switch tools while taking notes, and you stay in control of where your notes go.
 
+![The notes management panel at a glance: list, search & filter, editor, and import/export; the options settings entry (v0.2.0) sits at the header right](assets/images/panel.png)
+
 ## ✨ Features
 
 - **Embedded in the conversation**: a notes icon entry in the composer tool row, plus a pinned-notes quick strip in the dock below the input card — record and retrieve without leaving the conversation.
 - **Frictionless note-taking**: 500 ms debounced auto-save with an unsaved indicator; deletion goes through a light confirmation dialog; abandoned empty notes are cleaned up automatically.
 - **Quick retrieval**: case-insensitive keyword search and a "pinned only" filter; pinned notes always stay on top.
 - **Send to conversation**: note content is inserted into the current conversation's input (not auto-sent), ready for the AI to work with — sending from the editor uses the current draft (WYSIWYG).
+- **Personalization**: a settings button in the panel opens the options area — language (Follow system / Chinese / English, plugin-level override) and icon size (12–256px), persisted at browser level.
 - **Your data**: JSON import/export for backup and migration; no network, no telemetry — data never leaves the browser.
 
 ## 📦 Installation
@@ -55,6 +58,7 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 - **Search & filter**: keyword search; a "pinned only" switch; combine the two and reset with one click.
 - **Import & export**: export the current session's notes (all or selected) as JSON; import previews the count and conflict details (same id, different version), then choose overwrite or skip.
 - **Send to conversation**: note content is inserted into the current conversation's input (not auto-sent) — you send it; sending from the editor uses the current draft (WYSIWYG), while list rows and the strip send saved content.
+- **Options**: the settings button in the panel header opens the options view; language is three-state (default Follow system; explicit choices override only the notes plugin UI); icon size is a numeric input (12–256px; invalid values fall back with an inline hint); Restore defaults sits on the icon-size row. Settings apply immediately, persist across sessions, and are excluded from import/export.
 
 > A few interactions are still provisional values (mask-click closing, export file naming, quick-strip capacity, etc.); track them in the [issue ledger](docs/spec/issue-ledger.md).
 
@@ -75,12 +79,6 @@ Behavioral details (fields, keys, state machines) are documented in [docs/DETAIL
 - No quick-create from the dock entry (panel new-note path only).
 
 Full list with acceptance rationale: [docs/spec/known-limitations.md](docs/spec/known-limitations.md).
-
-## 📝 What's Changed in v0.1.3
-
-- The notes entry moved from the dock below the input card to the **right of the composer tool row**, and became a borderless icon-only button (icon matches the plugin icon).
-- **Tags removed entirely** (UI simplification): notes no longer carry tags; filtering keeps keyword and pinned-only. Older notes and older export files remain import-compatible (tag fields are ignored).
-- Behavioral change details: [behavior change log](docs/spec/behavior-changes.md) (AC-03 / AC-04).
 
 ## 🛠️ Development
 

@@ -2,7 +2,7 @@
 
 语言：中文 | [English](README.en.md) · [GitHub](https://github.com/cnhemiya/dsh-note)
 
-[![Version](https://img.shields.io/badge/version-0.1.3-blue)](https://github.com/cnhemiya/dsh-note/releases)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/cnhemiya/dsh-note/releases)
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
 
@@ -10,12 +10,15 @@
 
 dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文本便签，并把内容发送到当前对话供 AI 直接使用。纯前端实现，数据只留在浏览器——记录时不必切换工具，笔记的去向也完全由你掌控。
 
+![便签管理面板一览：列表、搜索筛选、编辑区与导入导出；header 右侧为选项区设置入口（v0.2.0）](assets/images/panel.png)
+
 ## ✨ 特性
 
 - **嵌入会话区**：输入框工具行右侧的便签图标入口，输入卡片下方的 dock 置顶快捷条——不离开对话即可记录与取用。
 - **无脑记录**：500ms 防抖自动保存、未保存指示；删除经轻确认对话框；弃用的空便签自动清理。
 - **快速取用**：关键词大小写不敏感搜索、「仅看置顶」筛选，置顶便签恒在顶部。
 - **送到对话**：便签内容插入当前会话输入区（不自动发送），AI 即可基于它工作——编辑区发送以当前草稿为准，所见即所得。
+- **个性化选项**：面板设置按钮进入选项区——语言（跟随系统／中文／英文，插件级覆盖）与图标大小（12–256px）设置，浏览器级全局持久化。
 - **数据归你**：JSON 导入导出备份与迁移；无网络、无埋点，数据不离开浏览器。
 
 ## 📦 安装
@@ -55,6 +58,7 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 - **搜索与筛选**：关键词搜索；「仅看置顶」开关；两者组合生效，可一键重置。
 - **导入导出**：操作区导出当前会话便签（全量或所选）为 JSON；导入先预览数量与冲突明细（同 id 且版本不同），再选择覆盖或跳过。
 - **发送到对话**：便签内容插入当前会话输入区（不自动发送），由你随后发送；编辑区发送以当前草稿为准（所见即所得），行与快捷条发送已保存内容。
+- **选项区**：面板 header 设置按钮进入选项视图；语言三态（默认跟随系统，显式选择仅覆盖便签插件界面）；图标大小数字输入（12–256px，非法值回落并内联提示）；恢复默认按钮与图标大小同行。设置即生效、跨会话保持，不随导入导出。
 
 > 部分交互仍为暂定值（遮罩点击关闭、导出文件命名、快捷条数量上限等），跟踪见[问题台账](docs/spec/issue-ledger.md)。
 
@@ -75,12 +79,6 @@ dsh plugin --profile web add github:cnhemiya/dsh-note
 - 无 dock 入口快捷创建（仅面板新建路径）。
 
 完整清单与接受理由见 [docs/spec/known-limitations.md](docs/spec/known-limitations.md)。
-
-## 📝 v0.1.3 变更
-
-- 便签入口由输入卡片下方 dock 区移至**输入框工具行右侧**，改为无边框纯图标形态（图标与插件图标同形）。
-- **标签功能整体移除**（界面简化）：便签不再有标签，筛选保留关键词与仅看置顶；旧版便签与旧版导出文件导入兼容（标签字段自动忽略）。
-- 行为变更明细见[行为变更日志](docs/spec/behavior-changes.md)（AC-03／AC-04）。
 
 ## 🛠️ 开发指南
 
