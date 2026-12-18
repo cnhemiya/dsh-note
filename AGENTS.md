@@ -2,29 +2,29 @@
 
 ## 项目概述
 
-dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯前端，无宿主侧代码）。v0.1.0 与 v0.1.3 已交付并归档：链接式安装于 web profile，验收通过（v0.1.0 2026-12-16；v0.1.3 2026-12-18），工作记录见 docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/）。当前无活跃工作单元。规范体系入口见 SPEC.md。
+dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯前端，无宿主侧代码）。v0.1.0 与 v0.1.3 已交付并归档：链接式安装于 web profile，验收通过（v0.1.0 2026-12-16；v0.1.3 2026-12-18）；v0.2.0 验收通过并归档（2026-12-18，D-26；发版候用户指示）——工作记录见 docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/、work-v0.2.0/）。当前无活跃工作单元。规范体系入口见 SPEC.md。
 
 ## 状态指针
 
 - 当前基线：见 SPEC.md「当前基线」节。
 - 未收口项：见 docs/spec/issue-ledger.md（OPEN 与 TBD 表）。
-- 需求与设计记录：docs/spec/archive/work/（work-v0.1.0/ 与 work-v0.1.3/：会议记录、任务列表、SRS、HLD、验收报告等；已归档，只读，D-13/D-14）。
-- 开发流程（角色分工与顺序）：见 docs/spec/archive/work/work-v0.1.0/工作流程.md（读取设计文档 → 建目录 → 开发工程师实现 → 审查循环 → 测试循环 → 项目经理验收）。
+- 需求与设计记录：docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/ 与 work-v0.2.0/：会议记录、任务列表、SRS、HLD、验收报告等；已归档，只读，D-13/D-14）。
+- 开发流程（角色分工与顺序）：见 docs/spec/templates/工作流程.md（默认流程，D-22；读取设计文档 → 建目录 → 开发工程师实现 → 审查循环 → 测试循环 → 项目经理验收）。
 - 工作状态：见 work/ 各工作单元目录下的 .WORK-STATUS 标志文件（规约见 SPEC.md 维护规约）。
 
 ## 必跑命令
 
 - 文档门禁快检：`python3 scripts/doc_guard.py`
 - 文档门禁全量对账（含负向夹具）：`python3 scripts/doc_guard.py --full`
-- 测试：`npm test`（Vitest＋jsdom，149 例）
+- 测试：`npm test`（Vitest＋jsdom，181 例；取数：`npm test 2>&1 | grep "Tests"`）
 - 构建/lint：client.js 免构建（D-03）；lint 未配置（待确认）
 
 ## 仓库结构
 
 - `SPEC.md` —— 规范索引：编号 → 文件、分册地图、当前基线、维护规约
-- `docs/spec/` —— 细则分册（按索引分册地图按需读）与归档区（archive/work/ 存完成版本工作记录，只读，D-13/D-14）
-- `work/` —— 版本化工作记录与工作状态标志（work-v0.1.0 已归档，D-13/D-14；后续版本单元在此创建）
-- `scripts/` —— 文档门禁与负向夹具
+- `docs/spec/` —— 细则分册（按索引分册地图按需读）、模板（templates/工作流程.md，默认工作流程，D-22；单元建立时复制至单元目录，D-23）与归档区（archive/work/ 存完成版本工作记录，只读，D-13/D-14）
+- `work/` —— 版本化工作记录与工作状态标志（work-v0.1.0、work-v0.1.3、work-v0.2.0 已归档，D-13/D-14；后续版本单元在此创建）
+- `scripts/` —— 文档门禁与负向夹具、图像降采样工具（downsample_image.py，D-27）
 - 插件代码：package.json、cordis.patch.yml、index.js、client.js、locale/、icon.svg、docs/（DETAIL.md、spec/、changelog/——每版本变更日志：面向用户与软件、上半中文下半英文；结构见概要设计说明书 4.1）；tests/、vitest.config.js、node_modules/（测试用，不入 bundle）
 
 ## Never 规则
@@ -59,6 +59,14 @@ dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯�
 | D-17 | 2026-12-18 | v0.1.3 入口移位与图标化＋标签移除：note-entry 迁至 conversation.input.right（工具行右侧、模型选择器之前），原 dock 入口整体移除；置顶快捷条留 dock 区；接受 activity 展开时入口随整行隐藏；入口改纯图标（aria-label／tooltip 保留）；标签功能整体移除（实体 tags 字段、增删操作、标签筛选、编辑区输入、行展示、样式与文案）；SCHEMA_VERSION 1→2，旧数据静默丢弃 tags，旧导出文件可导入且忽略 tags，新导出无 tags，筛选保留关键词＋仅看置顶 | 用户逐项互动裁决（2026-12-18 六问＋Q-11 全部确认）；标签移除理由为用户原话「界面有点复杂了」 | 保留 dock 入口；入口移工具行左侧；快捷条一并移位；保留标签；旧数据显式迁移提示 | docs/spec/archive/work/work-v0.1.3/会议记录.md；AC-03／AC-04（见 behavior-changes.md） |
 | D-18 | 2026-12-18 | doc_guard 的 number-drift 检查豁免 docs/spec/archive/**：「N 项任务」声称数不再与全仓 T 编号现值对账；豁免同步登记于 SPEC.md 维护规约 | 用户裁决；误伤源于冻结正文声称（11 项）与新版任务编号（18 个 T 编号）的结构性冲突 | 门禁保持红并转 OPEN 条目延后处理；修改冻结正文 | scripts/doc_guard.py；SPEC.md 维护规约 |
 | D-19 | 2026-12-18 | work-v0.1.3 工作状态标志置 COMPLETE（REVIEW→COMPLETE，锁定） | 用户指示；验收收口：实机复验通过、AC-03/AC-04 已接受、验收报告「通过」、版本 0.1.3 已发版 | 维持 WORKING 延后置位 | 用户指示（已裁决）；回退须凭据（状态机规则） |
+| D-20 | 2026-12-18 | v0.2.0 范围冻结：面板新增选项区（header 关闭钮旁设置图标按钮）——语言设置（跟随系统／中文／英文；跟随系统＝随 DSH 全局语言设置，显式选择为插件级覆盖仅影响便签 UI）与图标大小设置（数字输入 12–28px 整数、默认 20、非法值回落默认，仅作用便签入口图标）；设置浏览器级全局独立键持久化、跨会话生效，不纳入 JSON 导出导入 | 用户逐项互动裁决（三轮九问：1c/2a/3a、4a/5b/6a/7a、8a/9b） | 全局语言设置镜像入口；语言包目录动态枚举；离散尺寸档位；工具栏选项按钮；可折叠区块；会话级设置；设置纳入导出 | docs/spec/archive/work/work-v0.2.0/会议记录.md；AC-05（已接受） |
+| D-21 | 2026-12-18 | Q-12 裁决：选项区提供「恢复默认」入口；图标大小非法值回落默认并内联提示（不用模态） | 用户裁决（两项均采纳默认建议）；T-022／T-023 据此开工 | 不设恢复入口；模态提示 | docs/spec/archive/work/work-v0.2.0/软件需求说明书.md 第 8 章；任务列表待确认节 |
+| D-22 | 2026-12-18 | docs/spec/templates/ 目录建立（英文名，需求方指示）：工作流程.md 置入为默认工作流程（自 work/work-v0.2.0/ 移入，内容不变，与归档副本一致）；分册地图登记指针；后续工作单元以模板为默认流程依据 | 用户指示；工作流程为各单元共同依据，模板目录为单一默认出处 | 维持逐单元复制（多份平行副本） | 用户指示（已裁决）；docs/spec/templates/工作流程.md |
+| D-23 | 2026-12-18 | 工作流程逐单元复制：工作单元建立时自 docs/spec/templates/工作流程.md 复制一份至单元目录（首份落点 work/work-v0.2.0/工作流程.md）；模板为默认内容唯一出处，单元副本为该单元流程参照（对齐归档单元目录结构） | 用户指示；各单元本地持有流程文档，与 work-v0.1.0／work-v0.1.3 单元结构一致 | 单元仅引用模板、不留本地副本 | 用户指示（已裁决）；docs/spec/archive/work/work-v0.2.0/工作流程.md |
+| D-24 | 2026-12-18 | 审查阶段修改（三项）：① 语言设置控件由三态单选改为下拉列表选择；② 图标大小上限 28→256（范围 12–256 整数、默认 20 不变）；③ 恢复默认按钮移至图标大小设置同行（撤独立动作行与死样式）。SRS FR-016／FR-017／5.2／6.1、HLD 4.4／4.5／5.2、AC-05 正文同步修订 | 用户指示（审查阶段三项修改）；控件形态与取值范围为对外交互，经两段式 AC-05 登记后修订契约正文 | 维持单选控件；维持上限 28；恢复默认独立行 | 用户指示（已裁决）；docs/spec/archive/work/work-v0.2.0/审查报告.md 审查阶段修改节；任务列表 T-028 |
+| D-25 | 2026-12-18 | 审查阶段修改（第二轮，两项）：① 语言标签与下拉列表同行；② 图标大小标签与其输入行同行（设置项单行化，标签左控件右）。新增 .dn-options-row／.dn-options-select 样式，.dn-options-size 退役；HLD 4.4 同步；AC-05 不变（呈现层变更不改对外行为） | 用户指示（审查阶段布局修改）；单行化为呈现层变更，不涉及对外行为契约 | 维持两行结构（标签在上控件在下） | 用户指示（已裁决）；docs/spec/archive/work/work-v0.2.0/审查报告.md 审查阶段修改（第二轮）节；任务列表 T-029 |
+| D-26 | 2026-12-18 | work-v0.2.0 工作状态标志置 COMPLETE（REVIEW→COMPLETE，锁定）；整目录归档至 docs/spec/archive/work/work-v0.2.0/（D-13／D-14 体例：COMPLETE 标志与变更批注随目录迁移，不再变更；活文档引用指针同步改址） | 用户指示（「归档」收口）；验收报告「通过」（2026-12-18）、AC-05「已接受」、实机复验通过；沿 D-12／D-13 与 D-19 体例，COMPLETE 与归档一并执行 | 维持 REVIEW 延后归档；归档不置 COMPLETE | 用户指示（已裁决）；docs/spec/archive/work/work-v0.2.0/验收报告.md |
+| D-27 | 2026-12-18 | 新增 scripts/downsample_image.py 图像降采样工具（LANCZOS、目标宽度参数、缺省原地覆盖、不放大守卫；用户指示保存审查阶段采样脚本）；纯 Markdown 图片无法指定显示尺寸，降采样源图为各环境尺寸一致手段；首用 v0.2.0 README 截图 853×936→480×527 | 用户指示（保存脚本）；脚本三路径验证（降采样／不放大／--out） | 仅靠 HTML img width 属性（并非所有环境生效）；脚本不留存 | 用户指示（已裁决）；scripts/downsample_image.py |
 
 ## 防错清单
 

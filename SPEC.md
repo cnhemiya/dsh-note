@@ -11,15 +11,15 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 | KL | docs/spec/known-limitations.md | 已知限制，有意不修 |
 | OPEN | docs/spec/issue-ledger.md | 未收口项 |
 | TBD | docs/spec/issue-ledger.md | 待取证项 |
-| R | docs/spec/security-redlines.md | 红线，R-07 起；R-01～R-06 定义于 docs/spec/archive/work/work-v0.1.0/概要设计说明书.md 风险表 |
+| R | docs/spec/security-redlines.md | 红线，R-07 起；R-01～R-06 定义于 docs/spec/archive/work/work-v0.1.0/概要设计说明书.md 风险表；版本 HLD 风险续编号，R-15 见 docs/spec/archive/work/work-v0.2.0/概要设计说明书.md |
 | D | AGENTS.md | 决策台账 |
-| T | docs/spec/archive/work/work-v0.1.0/任务列表.md | 任务编号；v0.1.3 见 docs/spec/archive/work/work-v0.1.3/任务列表.md |
-| FR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 功能需求 |
+| T | docs/spec/archive/work/work-v0.1.0/任务列表.md | 任务编号；v0.1.3 见 docs/spec/archive/work/work-v0.1.3/任务列表.md；v0.2.0 见 docs/spec/archive/work/work-v0.2.0/任务列表.md |
+| FR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 功能需求；FR-015～FR-017 见 docs/spec/archive/work/work-v0.2.0/软件需求说明书.md |
 | NFR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 非功能需求 |
-| Q | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | SRS 待确认事项；Q-11 见 docs/spec/archive/work/work-v0.1.3/软件需求说明书.md 第 8 章 |
+| Q | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | SRS 待确认事项；Q-11 见 docs/spec/archive/work/work-v0.1.3/软件需求说明书.md 第 8 章；Q-12 见 docs/spec/archive/work/work-v0.2.0/软件需求说明书.md 第 8 章 |
 | H | docs/spec/archive/work/work-v0.1.0/概要设计说明书.md | HLD 待确认事项 |
 | S | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 使用场景编号 |
-| A | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 假设编号；A-05 见 docs/spec/archive/work/work-v0.1.3/软件需求说明书.md |
+| A | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 假设编号；A-05 见 docs/spec/archive/work/work-v0.1.3/软件需求说明书.md；A-06 见 docs/spec/archive/work/work-v0.2.0/软件需求说明书.md |
 
 ## 编号别名映射
 
@@ -35,11 +35,12 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 | docs/spec/known-limitations.md | 评估可行性边界与绕行方案时 |
 | docs/spec/issue-ledger.md | 会话开始查未收口与待取证项 |
 | docs/spec/git-workflow.md | 提交、打 tag、推送前 |
+| docs/spec/templates/工作流程.md | 新工作单元建立与角色流程澄清时（默认工作流程，D-22） |
 | docs/spec/archive/work/ | 完成版本工作记录（只读，D-13/D-14；历史追溯） |
 
 ## 当前基线
 
-- 版本/tag：0.1.3——package.json、profile 已安装行（链接式，随源码目录）与 git tag v0.1.3 一致。已安装：@local/dsh-note 0.1.3，链接式，enabled；远程 origin（github.com:cnhemiya/dsh-note，main 已推送）。取数：`git describe --tags`。
+- 版本/tag：0.2.0——package.json、profile 已安装行（链接式，随源码目录）与 git tag v0.2.0 一致。已安装：@local/dsh-note 0.2.0，链接式，enabled；远程 origin（github.com:cnhemiya/dsh-note，main 已推送）。取数：`git describe --tags`。
 - 文档自检：`python3 scripts/doc_guard.py` 全 0（2026-12-18 复验）；`--full` 另含负向夹具对账。
 - 运行环境：DSH 0.3.0-rc.2（web profile，npm 安装；经 cordis_inspect 核实）。
 
