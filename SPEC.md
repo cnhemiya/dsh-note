@@ -13,13 +13,13 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 | TBD | docs/spec/issue-ledger.md | 待取证项 |
 | R | docs/spec/security-redlines.md | 红线，R-07 起；R-01～R-06 定义于 docs/spec/archive/work/work-v0.1.0/概要设计说明书.md 风险表 |
 | D | AGENTS.md | 决策台账 |
-| T | docs/spec/archive/work/work-v0.1.0/任务列表.md | 任务编号；v0.1.3 见 work/work-v0.1.3/任务列表.md（收口归档后随目录迁移） |
+| T | docs/spec/archive/work/work-v0.1.0/任务列表.md | 任务编号；v0.1.3 见 docs/spec/archive/work/work-v0.1.3/任务列表.md |
 | FR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 功能需求 |
 | NFR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 非功能需求 |
-| Q | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | SRS 待确认事项；Q-11 见 work/work-v0.1.3/软件需求说明书.md 第 8 章 |
+| Q | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | SRS 待确认事项；Q-11 见 docs/spec/archive/work/work-v0.1.3/软件需求说明书.md 第 8 章 |
 | H | docs/spec/archive/work/work-v0.1.0/概要设计说明书.md | HLD 待确认事项 |
 | S | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 使用场景编号 |
-| A | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 假设编号；A-05 见 work/work-v0.1.3/软件需求说明书.md |
+| A | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 假设编号；A-05 见 docs/spec/archive/work/work-v0.1.3/软件需求说明书.md |
 
 ## 编号别名映射
 

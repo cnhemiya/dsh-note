@@ -2,13 +2,13 @@
 
 ## 项目概述
 
-dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯前端，无宿主侧代码）。v0.1.0 已交付并归档：链接式安装于 web profile，验收通过（2026-12-16），工作记录见 docs/spec/archive/work/work-v0.1.0/。当前活跃工作单元：work/work-v0.1.3（v0.1.3 变更，WORKING）。规范体系入口见 SPEC.md。
+dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯前端，无宿主侧代码）。v0.1.0 与 v0.1.3 已交付并归档：链接式安装于 web profile，验收通过（v0.1.0 2026-12-16；v0.1.3 2026-12-18），工作记录见 docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/）。当前无活跃工作单元。规范体系入口见 SPEC.md。
 
 ## 状态指针
 
 - 当前基线：见 SPEC.md「当前基线」节。
 - 未收口项：见 docs/spec/issue-ledger.md（OPEN 与 TBD 表）。
-- 需求与设计记录：docs/spec/archive/work/work-v0.1.0/（会议记录、任务列表、SRS、HLD、工作流程、验收报告；已归档，只读，D-13/D-14）。
+- 需求与设计记录：docs/spec/archive/work/（work-v0.1.0/ 与 work-v0.1.3/：会议记录、任务列表、SRS、HLD、验收报告等；已归档，只读，D-13/D-14）。
 - 开发流程（角色分工与顺序）：见 docs/spec/archive/work/work-v0.1.0/工作流程.md（读取设计文档 → 建目录 → 开发工程师实现 → 审查循环 → 测试循环 → 项目经理验收）。
 - 工作状态：见 work/ 各工作单元目录下的 .WORK-STATUS 标志文件（规约见 SPEC.md 维护规约）。
 
@@ -56,8 +56,9 @@ dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯�
 | D-14 | 2026-12-16 | 归档落点修订：归档/work/ → docs/spec/archive/work/（用户指示）；D-13 其余内容（整体迁移、只读、指针改址）不变；spec-helper 归档区全套规则（归档独占定义、锚点、引用收敛）仍不启用，沿用 D-05 | 用户指示；对齐规范树目录惯例 | 维持中文目录名 归档/；启用归档区全套规则 | 用户指示（已裁决） |
 | D-15 | 2026-12-16 | 取消自动提交与推送：变更完成后保持未提交状态，仅在用户明确指示时执行 git commit／git push | 用户指示 | 延续此前「变更即提交推送」的默认收口 | 用户指示（已裁决） |
 | D-16 | 2026-12-16 | 冻结正文隐私净化：会议记录.md 与概要设计说明书.md 中两处本机绝对路径替换为 <工作区根>（冻结不改规则的最小例外；台账不复现旧路径） | 用户指示；公开仓库不暴露本机用户名与目录结构 | 维持原样（接受泄漏）；仅批注层说明 | 用户指示（已裁决）；本次会话隐私审查 F1 |
-| D-17 | 2026-12-18 | v0.1.3 入口移位与图标化＋标签移除：note-entry 迁至 conversation.input.right（工具行右侧、模型选择器之前），原 dock 入口整体移除；置顶快捷条留 dock 区；接受 activity 展开时入口随整行隐藏；入口改纯图标（aria-label／tooltip 保留）；标签功能整体移除（实体 tags 字段、增删操作、标签筛选、编辑区输入、行展示、样式与文案）；SCHEMA_VERSION 1→2，旧数据静默丢弃 tags，旧导出文件可导入且忽略 tags，新导出无 tags，筛选保留关键词＋仅看置顶 | 用户逐项互动裁决（2026-12-18 六问＋Q-11 全部确认）；标签移除理由为用户原话「界面有点复杂了」 | 保留 dock 入口；入口移工具行左侧；快捷条一并移位；保留标签；旧数据显式迁移提示 | work/work-v0.1.3/会议记录.md；AC-03／AC-04（见 behavior-changes.md） |
+| D-17 | 2026-12-18 | v0.1.3 入口移位与图标化＋标签移除：note-entry 迁至 conversation.input.right（工具行右侧、模型选择器之前），原 dock 入口整体移除；置顶快捷条留 dock 区；接受 activity 展开时入口随整行隐藏；入口改纯图标（aria-label／tooltip 保留）；标签功能整体移除（实体 tags 字段、增删操作、标签筛选、编辑区输入、行展示、样式与文案）；SCHEMA_VERSION 1→2，旧数据静默丢弃 tags，旧导出文件可导入且忽略 tags，新导出无 tags，筛选保留关键词＋仅看置顶 | 用户逐项互动裁决（2026-12-18 六问＋Q-11 全部确认）；标签移除理由为用户原话「界面有点复杂了」 | 保留 dock 入口；入口移工具行左侧；快捷条一并移位；保留标签；旧数据显式迁移提示 | docs/spec/archive/work/work-v0.1.3/会议记录.md；AC-03／AC-04（见 behavior-changes.md） |
 | D-18 | 2026-12-18 | doc_guard 的 number-drift 检查豁免 docs/spec/archive/**：「N 项任务」声称数不再与全仓 T 编号现值对账；豁免同步登记于 SPEC.md 维护规约 | 用户裁决；误伤源于冻结正文声称（11 项）与新版任务编号（18 个 T 编号）的结构性冲突 | 门禁保持红并转 OPEN 条目延后处理；修改冻结正文 | scripts/doc_guard.py；SPEC.md 维护规约 |
+| D-19 | 2026-12-18 | work-v0.1.3 工作状态标志置 COMPLETE（REVIEW→COMPLETE，锁定） | 用户指示；验收收口：实机复验通过、AC-03/AC-04 已接受、验收报告「通过」、版本 0.1.3 已发版 | 维持 WORKING 延后置位 | 用户指示（已裁决）；回退须凭据（状态机规则） |
 
 ## 防错清单
 
