@@ -12,7 +12,7 @@
   ghost-file           反引号内裸 .md 文件名全仓不存在（含 / 者视为外部安装文档，跳过）
   dangling-number      引用了已登记前缀编号但无处定义
   duplicate-definition 同一编号在两个文件各定义一遍
-  number-drift         「N 项任务」声称数与 T 编号实际数不符
+  number-drift         「N 项任务」声称数与 T 编号实际数不符（归档豁免，D-18）
   version-mismatch     package.json 版本／文档基线／git tag 不一致（条件触发）
   dangling-section     §n.m 引用在同文件无对应标题
   missing-header       docs/spec/*.md 顶部缺回索引链接
@@ -25,6 +25,7 @@
 - 解析前剔除代码围栏（``` 与 ~~~），围栏内不是事实；
 - 只认 SPEC.md「编号 → 文件」表登记的前缀；
 - 定义判据：表格首列、清单/列表行首、行首加粗、「**任务编号**：xx」行；
+- number-drift 豁免 docs/spec/archive/**——冻结归档声称不随现值重审（D-18）；
 - 无 package.json 且无 git 时版本检查跳过。
 """
 import json
@@ -264,6 +265,10 @@ def analyze(texts, prefixes, root):
 
     t_count = sum(1 for t in defs if t.startswith("T-"))
     for path, text in texts:
+        rel = path.relative_to(root)
+        # D-18：冻结归档的「N 项任务」声称不随全仓任务数现值重审。
+        if rel.parts[:2] == ("docs", "spec") and "archive" in rel.parts:
+            continue
         for m in re.finditer(r"(\d+)\s*项任务", text):
             if int(m.group(1)) != t_count:
                 hits.append((

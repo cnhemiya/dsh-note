@@ -13,13 +13,13 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 | TBD | docs/spec/issue-ledger.md | 待取证项 |
 | R | docs/spec/security-redlines.md | 红线，R-07 起；R-01～R-06 定义于 docs/spec/archive/work/work-v0.1.0/概要设计说明书.md 风险表 |
 | D | AGENTS.md | 决策台账 |
-| T | docs/spec/archive/work/work-v0.1.0/任务列表.md | 任务编号 |
+| T | docs/spec/archive/work/work-v0.1.0/任务列表.md | 任务编号；v0.1.3 见 work/work-v0.1.3/任务列表.md（收口归档后随目录迁移） |
 | FR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 功能需求 |
 | NFR | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 非功能需求 |
-| Q | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | SRS 待确认事项 |
+| Q | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | SRS 待确认事项；Q-11 见 work/work-v0.1.3/软件需求说明书.md 第 8 章 |
 | H | docs/spec/archive/work/work-v0.1.0/概要设计说明书.md | HLD 待确认事项 |
 | S | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 使用场景编号 |
-| A | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 假设编号 |
+| A | docs/spec/archive/work/work-v0.1.0/软件需求说明书.md | 假设编号；A-05 见 work/work-v0.1.3/软件需求说明书.md |
 
 ## 编号别名映射
 
@@ -39,8 +39,8 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 
 ## 当前基线
 
-- 版本/tag：0.1.2——package.json、profile 已安装行（链接式，随源码目录）与 git tag v0.1.2 一致。已安装：@local/dsh-note 0.1.2，链接式，enabled；远程 origin（github.com:cnhemiya/dsh-note，main 已推送）。取数：`git describe --tags`。
-- 文档自检：`python3 scripts/doc_guard.py` 全 0（2026-12-16 文档审查运行确认）；`--full` 另含负向夹具对账。
+- 版本/tag：0.1.3——package.json、profile 已安装行（链接式，随源码目录）与 git tag v0.1.3 一致。已安装：@local/dsh-note 0.1.3，链接式，enabled；远程 origin（github.com:cnhemiya/dsh-note，main 已推送）。取数：`git describe --tags`。
+- 文档自检：`python3 scripts/doc_guard.py` 全 0（2026-12-18 复验）；`--full` 另含负向夹具对账。
 - 运行环境：DSH 0.3.0-rc.2（web profile，npm 安装；经 cordis_inspect 核实）。
 
 ## 维护规约
@@ -51,7 +51,7 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 - 不写快照：提交状态快照、批次号、过程叙述不写进规范库（写进 commit message）；AGENTS.md 状态栏只放指针。
 - 编号规则：取前缀下一个未用编号；每个编号只在其分册表格首列或标题定义一次，他处只写编号引用；红线编号只增不改，废止标「已废止」＋日期＋依据。
 - 状态词词表（状态列只允许）：待取证（TBD）／修复中（OPEN）／✅ 已修（OPEN）／非问题（OPEN）／已登记（AC）／已接受（AC）／有意不修（KL）／已废止（R）／收口、关闭（OPEN/TBD 终态）。
-- 门禁规则与豁免：doc_guard 扫全仓 *.md（scripts/、.git、node_modules 除外）；解析前剔除代码围栏；只认「编号 → 文件」表登记的前缀；反引号文件名含 / 者视为外部安装文档跳过；无 package.json 且无 git 时版本检查跳过；ghost-file 检查豁免 work/ 目录——工作记录为时点文档，其中的前向引用（如工作流程中的验收报告）是计划而非事实。
+- 门禁规则与豁免：doc_guard 扫全仓 *.md（scripts/、.git、node_modules 除外）；解析前剔除代码围栏；只认「编号 → 文件」表登记的前缀；反引号文件名含 / 者视为外部安装文档跳过；无 package.json 且无 git 时版本检查跳过；ghost-file 检查豁免 work/ 目录——工作记录为时点文档，其中的前向引用（如工作流程中的验收报告）是计划而非事实；number-drift 检查豁免 docs/spec/archive/**——冻结归档声称不随全仓任务数现值重审（D-18）。
 - work/ 工作状态（D-06 启用，修订 D-05 的相关部分）：work/ 根与其每个子目录各算一个工作单元；单元内标志互斥；标志名只允许 WORKING.WORK-STATUS（进行中）、REVIEW.WORK-STATUS（审查中）、COMPLETE.WORK-STATUS（已完成，仅人可置改删）；状态机：待处理 ↔ WORKING ↔ REVIEW → COMPLETE，跳过 REVIEW 直达 COMPLETE 非法，回退须凭据（commit message 引用已定义 D-xx）；三态投影仅作展示层：⏳ 无标志、🔄 WORKING 或 REVIEW、✅ COMPLETE，不得写入条目状态列；标志必须被 git track（无 git 时门禁跳过该项）。更改申请走新开 OPEN 或 D-xx 等人裁决，不另造平行流程。归档区维持不启用（D-05）。diff 类检查（非法迁移、COMPLETE 与归档凭据）在 git 仓库建立后由 CI 执行。
 - 归档（D-13，落点经 D-14 修订）：完成版本的工作记录整目录移至 docs/spec/archive/work/；归档目录只读；活文档引用指针同步改址；门禁照扫归档目录，回索引页眉检查豁免归档内部（对齐 spec-helper 归档区豁免）；归档区全套规则（归档独占定义、锚点、引用收敛）仍不启用（D-05/D-14）。
 - 再拆分：章节原始编号不变；每篇分册顶部有回索引页眉；自检通过。
