@@ -2,7 +2,7 @@
 
 [← 返回 README](../README.md)
 
-dsh-note 是 DeepSeek Harness 的客户端 UI 插件（v0.2.0）：在会话场景内记录纯文本便签，数据仅存浏览器本地存储，无服务端依赖（约束 C-01、NFR-004）。
+dsh-note 是 DeepSeek Harness 的客户端 UI 插件（v0.2.1）：在会话场景内记录纯文本便签，数据仅存浏览器本地存储，无服务端依赖（约束 C-01、NFR-004）。
 
 ## 界面入口
 
