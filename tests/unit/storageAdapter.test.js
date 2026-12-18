@@ -214,3 +214,46 @@ describe('storageAdapter：normalizeNote 字段规范化（C-10）', () => {
     for (const id of ids) expect(typeof id).toBe('string');
   });
 });
+
+describe('storageAdapter：设置键（v0.2.0；PREFS_KEY，C-09 经 AC-05 扩展）', () => {
+  let storage;
+  beforeEach(() => {
+    storage = createMemoryStorage();
+  });
+
+  it('常量与任务书一致', () => {
+    expect(seam.PREFS_KEY).toBe('dsh-note:prefs');
+    expect(seam.DEFAULT_PREFS).toEqual({ language: 'auto', iconSize: 20 });
+    expect(seam.ICON_SIZE_MIN).toBe(12);
+    expect(seam.ICON_SIZE_MAX).toBe(256); // D-24：上限 28→256
+    expect(seam.LANGUAGE_OPTIONS).toEqual(['auto', 'zh', 'en']);
+  });
+
+  it('readPrefs 缺键返回 null', async () => {
+    expect(await adapterWith(storage).readPrefs()).toBeNull();
+  });
+
+  it('writePrefs／readPrefs 往返（单键单 JSON，无封套）', async () => {
+    const adapter = adapterWith(storage);
+    await adapter.writePrefs({ language: 'zh', iconSize: 24 });
+    expect(storage.raw.has(seam.PREFS_KEY)).toBe(true);
+    expect(storage.raw.get(seam.PREFS_KEY)).not.toContain('schemaVersion');
+    expect(await adapter.readPrefs()).toEqual({ language: 'zh', iconSize: 24 });
+  });
+
+  it('readPrefs 解析失败抛 corrupt', async () => {
+    storage.raw.set(seam.PREFS_KEY, '{not json');
+    await expect(adapterWith(storage).readPrefs()).rejects.toMatchObject({ reason: 'corrupt' });
+  });
+
+  it('readPrefs 非对象 JSON 抛 corrupt', async () => {
+    storage.raw.set(seam.PREFS_KEY, '[1,2]');
+    await expect(adapterWith(storage).readPrefs()).rejects.toMatchObject({ reason: 'corrupt' });
+  });
+
+  it('writePrefs 写入失败抛 write-failed', async () => {
+    storage.setFailWrites(true);
+    await expect(adapterWith(storage).writePrefs({ language: 'auto', iconSize: 20 }))
+      .rejects.toMatchObject({ reason: 'write-failed' });
+  });
+});

@@ -67,5 +67,15 @@
   "panel.storageWriteFailed": "Save failed: browser storage is unavailable or the quota is exceeded",
   "panel.storageCorrupt": "The stored data is malformed",
   "panel.storageCapacity": "Notes are nearing the storage limit; consider exporting a backup",
-  "panel.toastDismiss": "Dismiss"
+  "panel.toastDismiss": "Dismiss",
+  "options.settings": "Options",
+  "options.title": "Options",
+  "options.language": "Language",
+  "options.languageAuto": "Follow system",
+  "options.languageZh": "中文",
+  "options.languageEn": "English",
+  "options.iconSize": "Icon size",
+  "options.iconSizeHint": "{min}–{max} px",
+  "options.iconSizeInvalid": "Invalid value; reverted to the default ({size})",
+  "options.restoreDefaults": "Restore defaults"
 }

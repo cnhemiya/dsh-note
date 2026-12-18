@@ -67,5 +67,15 @@
   "panel.storageWriteFailed": "保存失败：浏览器存储不可用或配额不足",
   "panel.storageCorrupt": "存储数据格式异常",
   "panel.storageCapacity": "便签数据已接近存储上限，建议导出备份",
-  "panel.toastDismiss": "关闭提示"
+  "panel.toastDismiss": "关闭提示",
+  "options.settings": "选项",
+  "options.title": "选项",
+  "options.language": "语言",
+  "options.languageAuto": "跟随系统",
+  "options.languageZh": "中文",
+  "options.languageEn": "English",
+  "options.iconSize": "图标大小",
+  "options.iconSizeHint": "{min}–{max} 像素",
+  "options.iconSizeInvalid": "数值无效，已恢复默认（{size}）",
+  "options.restoreDefaults": "恢复默认"
 }

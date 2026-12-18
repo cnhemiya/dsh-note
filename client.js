@@ -1,7 +1,7 @@
 // dsh-note 客户端半：注册层＋全部客户端代码。
 // 无构建单文件、纯 JavaScript＋React.createElement（决策 D-03）。
 // 内部分段按依赖顺序（HLD 4.1/4.3）：
-//   1 常量与内联语言字典 → 2 storageAdapter → 3 notesStore 与 searchFilter
+//   1 常量与内联语言字典 → 2 storageAdapter → 3 notesStore、searchFilter 与 prefsStore
 //   → 4 importExport → 5 sendBridge → 6 uiStore 与 toast → 7 公共组件
 //   → 8 业务组件（NoteEntryButton、PinnedStrip、NotePanel 及其子件）→ 9 注册层。
 // 红线：仅 require('react')（R-07）；颜色仅 --dsw-alias-* 令牌（R-08）；
@@ -32,6 +32,15 @@ window.__ModuleLoader__.load({
     const AUTO_SAVE_DEBOUNCE_MS = 500;
     /** 置顶快捷条展示上限（暂定值；SRS Q-07 未裁决）。 */
     const PINNED_STRIP_LIMIT = 6;
+    /** 设置键：浏览器级全局单键（JSON {language, iconSize}）；非会话分区（C-09 经 AC-05 扩展）。 */
+    const PREFS_KEY = 'dsh-note:prefs';
+    /** 设置默认值：默认值单一出处（HLD 4.3 prefsStore；FR-016／FR-017 默认态）。 */
+    const DEFAULT_PREFS = Object.freeze({ language: 'auto', iconSize: 20 });
+    /** 图标大小合法范围（含端点；裁决 9b／FR-017；上限 28→256 经 D-24 修订；非法值回落默认，Q-12／D-21）。 */
+    const ICON_SIZE_MIN = 12;
+    const ICON_SIZE_MAX = 256;
+    /** 语言设置枚举（裁决 3a：三态；auto＝跟随系统，裁决 2a）。 */
+    const LANGUAGE_OPTIONS = Object.freeze(['auto', 'zh', 'en']);
     /** 提示条自动消失毫秒数。 */
     const TOAST_DISMISS_MS = 4000;
     /** locale 命名空间：内联字典经客户端 locale 服务注册。 */
@@ -118,6 +127,16 @@ window.__ModuleLoader__.load({
       'panel.storageCorrupt': 'The stored data is malformed',
       'panel.storageCapacity': 'Notes are nearing the storage limit; consider exporting a backup',
       'panel.toastDismiss': 'Dismiss',
+      'options.settings': 'Options',
+      'options.title': 'Options',
+      'options.language': 'Language',
+      'options.languageAuto': 'Follow system',
+      'options.languageZh': '中文',
+      'options.languageEn': 'English',
+      'options.iconSize': 'Icon size',
+      'options.iconSizeHint': '{min}–{max} px',
+      'options.iconSizeInvalid': 'Invalid value; reverted to the default ({size})',
+      'options.restoreDefaults': 'Restore defaults',
     };
 
     /**
@@ -188,6 +207,16 @@ window.__ModuleLoader__.load({
       'panel.storageCorrupt': '存储数据格式异常',
       'panel.storageCapacity': '便签数据已接近存储上限，建议导出备份',
       'panel.toastDismiss': '关闭提示',
+      'options.settings': '选项',
+      'options.title': '选项',
+      'options.language': '语言',
+      'options.languageAuto': '跟随系统',
+      'options.languageZh': '中文',
+      'options.languageEn': 'English',
+      'options.iconSize': '图标大小',
+      'options.iconSizeHint': '{min}–{max} 像素',
+      'options.iconSizeInvalid': '数值无效，已恢复默认（{size}）',
+      'options.restoreDefaults': '恢复默认',
     };
 
     /* ========================================================================
@@ -223,6 +252,16 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 提取错误原因码（store 与组件层提示映射共用；notesStore 原内部函数提升，
+     * prefsStore 复用——单一出处）。
+     * @param {unknown} error - 任意错误。
+     * @returns {string} 原因码；缺失时为 'unknown'。
+     */
+    function reasonOf(error) {
+      return error && typeof error.reason === 'string' ? error.reason : 'unknown';
+    }
+
+    /**
      * 便签 id 生成：时间戳＋随机后缀，插件内唯一，不引外部依赖（HLD 5.4）。
      * @returns {string} 新 id。
      */
@@ -254,7 +293,7 @@ window.__ModuleLoader__.load({
      * 便于无缝替换 IndexedDB；HLD 5.4 签名级契约）。
      * @param {object} [options] - {storage} 可注入存储对象（测试接缝）。
      * @returns {object} 适配器：readMeta／listNotes／putNote／deleteNote／
-     *   replaceNotes／clearSession／estimateSessionBytes。
+     *   replaceNotes／clearSession／estimateSessionBytes／readPrefs／writePrefs。
      */
     function createStorageAdapter(options) {
       const storage = (options && options.storage) || (typeof globalThis !== 'undefined' ? globalThis.localStorage : undefined);
@@ -346,6 +385,35 @@ window.__ModuleLoader__.load({
           }
         }
         return meta;
+      }
+
+      /**
+       * 读取设置键（浏览器级全局单键；C-09 经 AC-05 扩展）。
+       * 缺键返回 null；解析失败抛 corrupt——由 prefsStore 回落默认，不阻断面板（HLD 5.4）。
+       * @returns {Promise<object|null>} 解析后的设置对象或 null。
+       */
+      async function readPrefs() {
+        const raw = readRaw(PREFS_KEY);
+        if (raw === null || raw === undefined) return null;
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (error) {
+          throw makeStorageError('corrupt', error);
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw makeStorageError('corrupt');
+        }
+        return parsed;
+      }
+
+      /**
+       * 写入设置键（单键单 JSON；无版本封套——读时规范化容错，HLD 5.4）。
+       * @param {object} prefs - 设置对象 {language, iconSize}。
+       * @returns {Promise<void>} 失败抛出带原因。
+       */
+      async function writePrefs(prefs) {
+        writeRaw(PREFS_KEY, JSON.stringify(prefs));
       }
 
       /**
@@ -450,11 +518,13 @@ window.__ModuleLoader__.load({
         replaceNotes,
         clearSession,
         estimateSessionBytes,
+        readPrefs,
+        writePrefs,
       };
     }
 
     /* ========================================================================
-     * 分段 3：searchFilter 与 notesStore（领域模块层；HLD 4.3）
+     * 分段 3：searchFilter、notesStore 与 prefsStore（领域模块层；HLD 4.3）
      * ==================================================================== */
 
     /**
@@ -548,10 +618,6 @@ window.__ModuleLoader__.load({
             console.error('[dsh-note] store listener failed', error);
           }
         }
-      }
-
-      function reasonOf(error) {
-        return error && typeof error.reason === 'string' ? error.reason : 'unknown';
       }
 
       function capacityWarningFor(notes) {
@@ -750,6 +816,111 @@ window.__ModuleLoader__.load({
         togglePin,
         importNotes,
       };
+    }
+
+    /**
+     * 规范化设置对象（读时容错；HLD 5.4）：language 非枚举回落 auto；
+     * iconSize 非 [ICON_SIZE_MIN, ICON_SIZE_MAX] 内整数回落默认（Q-12／D-21）。
+     * @param {unknown} raw - 原始值（解析对象、存储缺席或 corrupt 回落时任意值）。
+     * @returns {{language: string, iconSize: number}} 规范化设置。
+     */
+    function normalizePrefs(raw) {
+      const source = raw && typeof raw === 'object' ? raw : {};
+      const language = LANGUAGE_OPTIONS.indexOf(source.language) >= 0
+        ? source.language
+        : DEFAULT_PREFS.language;
+      const iconSize = typeof source.iconSize === 'number'
+        && Number.isInteger(source.iconSize)
+        && source.iconSize >= ICON_SIZE_MIN
+        && source.iconSize <= ICON_SIZE_MAX
+        ? source.iconSize
+        : DEFAULT_PREFS.iconSize;
+      return { language, iconSize };
+    }
+
+    /**
+     * 创建设置快照 store（浏览器级全局，跨会话；HLD 4.3）：快照＋订阅＋同引用发布
+     * （与 notesStore 同构）。动作依次「变更内存快照 → 持久化 → 发布」；写穿语义——
+     * 持久化失败返回 {ok:false, reason} 由组件层提示（同 notesStore 动作模式）。
+     * 读取失败（unavailable／read-failed／corrupt）保留默认，不阻断面板（HLD 5.4）。
+     * @param {object} options - {adapter} 存储适配器。
+     * @returns {object} store：getSnapshot／subscribe／load／set／reset。
+     */
+    function createPrefsStore(options) {
+      const adapter = options.adapter;
+      const listeners = new Set();
+      let snapshot = {
+        language: DEFAULT_PREFS.language,
+        iconSize: DEFAULT_PREFS.iconSize,
+      };
+
+      function getSnapshot() {
+        return snapshot;
+      }
+
+      function subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      }
+
+      /** 同引用发布：两字段均未变时不通知下游。 */
+      function publish(next) {
+        if (next === snapshot) return;
+        const unchanged =
+          next.language === snapshot.language &&
+          next.iconSize === snapshot.iconSize;
+        if (unchanged) return;
+        snapshot = next;
+        for (const listener of Array.from(listeners)) {
+          try {
+            listener(snapshot);
+          } catch (error) {
+            console.error('[dsh-note] prefs listener failed', error);
+          }
+        }
+      }
+
+      /**
+       * 加载设置（插件装配时异步调用；加载期间用默认——设置为次级面，不阻断挂载）。
+       * 读取失败保留默认，不抛（HLD 5.4：corrupt 不阻断面板）。
+       * @returns {Promise<void>} 永 reject 语义。
+       */
+      async function load() {
+        try {
+          const stored = await adapter.readPrefs();
+          publish(normalizePrefs(stored));
+        } catch (_error) {
+          // 保留默认：读取失败不阻断面板（与便签键 corrupt 兜底同语义）。
+        }
+      }
+
+      /**
+       * 写穿更新：先发布后持久化；失败返回原因由组件层提示。
+       * @param {object} patch - {language?, iconSize?}。
+       * @returns {Promise<{ok: boolean, reason?: string}>} 结果。
+       */
+      async function set(patch) {
+        const next = normalizePrefs({
+          ...snapshot,
+          ...(patch && typeof patch === 'object' ? patch : {}),
+        });
+        publish(next);
+        try {
+          await adapter.writePrefs(next);
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, reason: reasonOf(error) };
+        }
+      }
+
+      /** 恢复默认（Q-12／D-21：恢复默认入口；写穿语义同 set）。 */
+      async function reset() {
+        return set({ language: DEFAULT_PREFS.language, iconSize: DEFAULT_PREFS.iconSize });
+      }
+
+      return { getSnapshot, subscribe, load, set, reset };
     }
 
     /* ========================================================================
@@ -1050,7 +1221,7 @@ window.__ModuleLoader__.load({
      * ==================================================================== */
 
     /**
-     * 运行时容器：apply 填充 locale、store 实例与桥接；组件渲染期读取。
+     * 运行时容器：apply 填充 locale、store 实例、prefs 与桥接；组件渲染期读取。
      * triggerElement 记录打开面板的触发元素（关闭时焦点归还，NFR-002）；
      * editorFocusRequest 标记新建后编辑区获得焦点（FR-003）。
      */
@@ -1059,6 +1230,7 @@ window.__ModuleLoader__.load({
       locale: null,
       adapter: null,
       store: null,
+      prefs: null,
       ui: null,
       bridge: null,
       toast: null,
@@ -1072,12 +1244,52 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 取翻译函数：优先框架注入的 t 席（locale 注册项合成），
-     * 其次 locale 服务 bind；兜底回显键名。
+     * 插件级语言覆盖（FR-016／裁决 1c）：返回覆盖语言（'zh'／'en'），
+     * null＝跟随系统（委托宿主活动语言）。读取 prefs 快照；store 缺席返回 null。
+     * @returns {string|null} 覆盖语言或 null。
+     */
+    function overrideLanguage() {
+      if (!runtime.prefs || typeof runtime.prefs.getSnapshot !== 'function') return null;
+      try {
+        const language = runtime.prefs.getSnapshot().language;
+        return language === 'zh' || language === 'en' ? language : null;
+      } catch (_error) {
+        return null;
+      }
+    }
+
+    /**
+     * 模板替换：{name} 占位符与 locale 服务语义一致——有参替换，
+     * 无参保留占位（便于识别缺参）。
+     * @param {unknown} template - 模板串。
+     * @param {object} [params] - 模板参数。
+     * @returns {string} 替换后文本。
+     */
+    function interpolateTemplate(template, params) {
+      if (typeof template !== 'string') return '';
+      if (!params || typeof params !== 'object') return template;
+      return template.replace(/\{(\w+)\}/g, (match, name) => {
+        const value = params[name];
+        return value === undefined || value === null ? match : String(value);
+      });
+    }
+
+    /**
+     * 取翻译函数：先查插件级语言覆盖（覆盖激活时经内联字典解析，
+     * 缺键回落 en——与 locale 服务 FALLBACK_LOCALE 同向）；否则优先框架
+     * 注入的 t 席（locale 注册项合成），其次 locale 服务 bind；兜底回显键名。
      * @param {object} props - 组件 props。
      * @returns {(key: string, params?: object) => string} 翻译函数。
      */
     function resolveT(props) {
+      const override = overrideLanguage();
+      if (override !== null) {
+        const dict = override === 'zh' ? DICT_ZH : DICT_EN;
+        return function overrideTranslate(key, params) {
+          const template = dict[key] !== undefined ? dict[key] : DICT_EN[key];
+          return interpolateTemplate(template !== undefined ? template : key, params);
+        };
+      }
       if (props && typeof props.t === 'function') return props.t;
       if (typeof runtime.t === 'function') return runtime.t;
       return function fallbackTranslate(key) {
@@ -1346,6 +1558,17 @@ window.__ModuleLoader__.load({
       '.dn-import-conflicts{margin:0;padding-left:16px;font-size:11px;',
       'color:var(--dsw-alias-label-tertiary);}',
       '.dn-import-conflicts li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;}',
+      // 选项区（v0.2.0 FR-015～FR-017）：语言三态、图标大小与恢复默认。
+      '.dn-options{display:flex;flex-direction:column;gap:14px;padding:12px;overflow-y:auto;}',
+      '.dn-options-title{font-size:13px;color:var(--dsw-alias-label-primary);margin:0;}',
+      '.dn-options-group{display:flex;flex-direction:column;gap:6px;}',
+      // 设置项单行化（D-25）：标签与控件同行。
+      '.dn-options-row{display:flex;align-items:center;gap:6px;}',
+      '.dn-options-label{font-size:12px;color:var(--dsw-alias-label-secondary);flex:none;}',
+      '.dn-options-select{flex:1;min-width:0;}',
+      '.dn-input.dn-options-size-input{width:76px;flex:none;}',
+      '.dn-options-hint{font-size:11px;color:var(--dsw-alias-label-error);}',
+      '.dn-options-hint-unit{font-size:11px;color:var(--dsw-alias-label-tertiary);flex:none;}',
     ].join('');
 
     /** 样式元素组件：随组件卸载移除。 */
@@ -1504,10 +1727,124 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 数字输入控件（FR-017；HLD 4.4）：失焦或 Enter 提交；合法值（整数且在
+     * [min, max] 内）经 onCommit 上报；非法值经 onInvalid 上报（内联提示形态
+     * Q-12／D-21）且草稿回落当前值。草稿随外部值同步（恢复默认等）。
+     * @param {object} props - {value, min, max, label, onCommit, onInvalid}。
+     */
+    function NumberInputField(props) {
+      const spec = props || {};
+      const [draft, setDraft] = React.useState(String(spec.value));
+      // 草稿与外部值同步（恢复默认、外部变更；HLD 5.2 单向数据流）。
+      React.useEffect(() => {
+        setDraft(String(spec.value));
+      }, [spec.value]);
+      /** 提交：解析并范围校验；合法 → onCommit(number)，非法 → onInvalid(raw) 并回落草稿。 */
+      function commit() {
+        const raw = String(draft == null ? '' : draft).trim();
+        const parsed = Number(raw);
+        const min = typeof spec.min === 'number' ? spec.min : ICON_SIZE_MIN;
+        const max = typeof spec.max === 'number' ? spec.max : ICON_SIZE_MAX;
+        const valid = raw !== '' && Number.isInteger(parsed) && parsed >= min && parsed <= max;
+        if (valid) {
+          spec.onCommit(parsed);
+        } else {
+          if (typeof spec.onInvalid === 'function') spec.onInvalid(raw);
+          setDraft(String(spec.value));
+        }
+      }
+      return h('input', {
+        type: 'number',
+        className: 'dn-input dn-options-size-input',
+        value: draft,
+        min: spec.min,
+        max: spec.max,
+        step: 1,
+        'aria-label': spec.label,
+        onChange: (event) => setDraft(event.currentTarget.value),
+        onBlur: commit,
+        onKeyDown: (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commit();
+          }
+        },
+      });
+    }
+
+    /**
+     * 选项视图（FR-015～FR-017；HLD 4.4）：语言三态、图标大小与恢复默认。
+     * 设置提交即生效（D-09 自动保存语义的延伸）；非法值回落并内联提示（Q-12／D-21）。
+     * 语言选项标签以所代表语言书写（DSH locale 服务内建标签同体例）。
+     * @param {object} props - {t, prefs, onSet, onRestore}。
+     */
+    function OptionsView(props) {
+      const spec = props || {};
+      const t = spec.t;
+      const prefs = spec.prefs && typeof spec.prefs === 'object' ? spec.prefs : DEFAULT_PREFS;
+      const [sizeHint, setSizeHint] = React.useState(null);
+      const language = typeof prefs.language === 'string' ? prefs.language : DEFAULT_PREFS.language;
+      const iconSize = typeof prefs.iconSize === 'number' ? prefs.iconSize : DEFAULT_PREFS.iconSize;
+      // 语言三态（裁决 3a）：选项标签为所代表语言的自名（中文／English）。
+      const languageOptions = [
+        { value: 'auto', label: t('options.languageAuto') },
+        { value: 'zh', label: t('options.languageZh') },
+        { value: 'en', label: t('options.languageEn') },
+      ];
+      return h('div', { className: 'dn-options', role: 'group', 'aria-label': t('options.title') },
+        h('h3', { className: 'dn-options-title' }, t('options.title')),
+        // 语言组（FR-016；D-24 下拉、D-25 标签与控件同行）：三态选项，选择即提交；
+        // 覆盖范围仅插件 UI（裁决 1c）。原生 select 自带键盘可达与列表语义。
+        h('div', { className: 'dn-options-row' },
+          h('span', { className: 'dn-options-label' }, t('options.language')),
+          h('select', {
+            className: 'dn-input dn-options-select',
+            value: language,
+            'aria-label': t('options.language'),
+            onChange: (event) => {
+              setSizeHint(null);
+              spec.onSet({ language: event.currentTarget.value });
+            },
+          },
+            languageOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label)))),
+        // 图标大小组（FR-017；D-25 标签与输入行同行）：数字输入；非法值回落默认
+        // 并内联提示（Q-12／D-21）；恢复默认按钮与该设置同行（D-24 修订；写穿语义同 set）。
+        h('div', { className: 'dn-options-group' },
+          h('div', { className: 'dn-options-row' },
+            h('span', { className: 'dn-options-label' }, t('options.iconSize')),
+            h(NumberInputField, {
+              value: iconSize,
+              min: ICON_SIZE_MIN,
+              max: ICON_SIZE_MAX,
+              label: t('options.iconSize'),
+              onCommit: (value) => {
+                setSizeHint(null);
+                spec.onSet({ iconSize: value });
+              },
+              onInvalid: () => {
+                setSizeHint(t('options.iconSizeInvalid', { size: DEFAULT_PREFS.iconSize }));
+              },
+            }),
+            h('span', { className: 'dn-options-hint-unit' },
+              t('options.iconSizeHint', { min: ICON_SIZE_MIN, max: ICON_SIZE_MAX })),
+            h(Button, {
+              label: t('options.restoreDefaults'),
+              onClick: () => {
+                setSizeHint(null);
+                spec.onRestore();
+              },
+            })),
+          sizeHint != null
+            ? h('span', { className: 'dn-options-hint', role: 'status' }, sizeHint)
+            : null));
+    }
+
+    /**
      * 浮层面板壳：遮罩、dialog 语义、焦点陷阱容器（宿主 Modal 惯例改 dn- 前缀）。
      * 关闭态渲染空节点（契约 C-16）；根节点声明 pointer-events（C-16）。
      * overlay 槽为卡之上的根级叠加层（轻确认对话框等；AC-01）。
-     * @param {object} props - {open, onClose, title, closeLabel, children, overlay, rootRef, cardRef, onKeyDown}。
+     * headerActions 为 header 右侧、关闭钮左侧的附加动作区（选项区入口，v0.2.0）。
+     * @param {object} props - {open, onClose, title, closeLabel, headerActions, children, overlay, rootRef, cardRef, onKeyDown}。
      */
     function Panel(props) {
       const spec = props || {};
@@ -1524,7 +1861,9 @@ window.__ModuleLoader__.load({
         },
           h('div', { className: 'dn-panel-header' },
             h('h2', { className: 'dn-panel-title' }, spec.title),
-            h(IconButton, { label: spec.closeLabel, onClick: spec.onClose }, h(CloseGlyphIcon, { size: 13 }))),
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } },
+              spec.headerActions != null ? spec.headerActions : null,
+              h(IconButton, { label: spec.closeLabel, onClick: spec.onClose }, h(CloseGlyphIcon, { size: 13 })))),
           spec.children != null ? spec.children : null),
         spec.overlay != null ? spec.overlay : null);
     }
@@ -1635,6 +1974,22 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M3 4.5h10M6.5 4.5V2.5h3v2M5 4.5l0.8 9h4.4l0.8-9', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' }));
     }
 
+    /**
+     * 设置字形（选项区入口按钮，v0.2.0 FR-015）：齿轮，继承 currentColor
+     * （与其余字形同体例；非颜色字面量，R-08 不适用）。
+     */
+    function SettingsGlyphIcon(props) {
+      const size = (props && props.size) || 14;
+      return h('svg', {
+        viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': true,
+        style: { display: 'block', flex: 'none' },
+      },
+        h('path', {
+          d: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61L19.14 12.94zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+          fill: 'currentColor',
+        }));
+    }
+
     /* ========================================================================
      * 分段 8：业务组件（HLD 4.2 渲染面）
      * ==================================================================== */
@@ -1726,7 +2081,7 @@ window.__ModuleLoader__.load({
             onClick: spec.onSave,
             // 未保存指示：可见圆点（aria-hidden）＋aria 文本区分（AC-02）。
             children: hasUnsaved
-              ? [h('span', { className: 'dn-unsaved-dot', 'aria-hidden': 'true' }), t('panel.save')]
+              ? [h('span', { key: 'unsaved-dot', className: 'dn-unsaved-dot', 'aria-hidden': 'true' }), t('panel.save')]
               : null,
           }),
           h(IconButton, { label: t('panel.closeEditor'), onClick: spec.onClose }, h(CloseGlyphIcon, { size: 13 }))));
@@ -1742,6 +2097,11 @@ window.__ModuleLoader__.load({
       const t = resolveT(spec);
       const ui = runtime.ui;
       const uiState = useStoreSnapshot(ui);
+      // 设置订阅（FR-016／FR-017）：图标大小即生效；语言覆盖触发重渲染（resolveT 调用时读快照）。
+      const prefsState = useStoreSnapshot(runtime.prefs);
+      const iconSize = prefsState && Number.isInteger(prefsState.iconSize)
+        ? prefsState.iconSize
+        : DEFAULT_PREFS.iconSize;
       const sessionId = typeof spec.sessionId === 'string' ? spec.sessionId : null;
       const inputActions = spec.inputActions || null;
       // 当前会话写入 uiStore 并加载分区（HLD 5.2 规则 4：会话切换重载）。
@@ -1773,8 +2133,9 @@ window.__ModuleLoader__.load({
           },
         },
           // 纯图标（AC-03）：无障碍名称经 aria-label 承载，不再内联可见文本；
-          // 品牌字形（v0.1.3 优化）：与插件图标同形，状态高亮由按钮背景承载。
-          h(NoteBrandIcon, { size: 20 })),
+          // 品牌字形（v0.1.3 优化）：与插件图标同形，状态高亮由按钮背景承载；
+          // 尺寸可配（FR-017）：读设置快照，默认 20（v0.1.3 终态值）。
+          h(NoteBrandIcon, { size: iconSize })),
         toastNode != null ? (Portal != null ? h(Portal, null, toastNode) : toastNode) : null);
     }
 
@@ -1788,6 +2149,8 @@ window.__ModuleLoader__.load({
       const t = resolveT(spec);
       const ui = runtime.ui;
       const notesState = useStoreSnapshot(runtime.store);
+      // 设置订阅（FR-016）：语言覆盖触发重渲染（值不用，仅重渲染触发）。
+      useStoreSnapshot(runtime.prefs);
       const sessionId = typeof spec.sessionId === 'string' ? spec.sessionId : null;
       const inputActions = spec.inputActions || null;
       React.useEffect(() => {
@@ -1839,6 +2202,8 @@ window.__ModuleLoader__.load({
       const toast = runtime.toast;
       const uiState = useStoreSnapshot(ui);
       const notesState = useStoreSnapshot(store);
+      // 设置订阅（FR-015～FR-017）：语言覆盖触发面板重渲染；值传递选项视图。
+      const prefsState = useStoreSnapshot(runtime.prefs);
       const panelOpen = uiState.panelOpen === true;
       const sessionId = typeof uiState.currentSessionId === 'string' ? uiState.currentSessionId : null;
       const activeNoteId = typeof uiState.activeNoteId === 'string' ? uiState.activeNoteId : null;
@@ -1854,6 +2219,8 @@ window.__ModuleLoader__.load({
       const [importPreview, setImportPreview] = React.useState(null);
       const [draft, setDraft] = React.useState('');
       const [confirmDeleteId, setConfirmDeleteId] = React.useState(null);
+      // 选项视图开合（FR-015）：局部视图状态，面板关闭时重置（下方 effect）。
+      const [optionsOpen, setOptionsOpen] = React.useState(false);
       const rootRef = React.useRef(null);
       const cardRef = React.useRef(null);
       const fileInputRef = React.useRef(null);
@@ -1886,7 +2253,7 @@ window.__ModuleLoader__.load({
         if (panelOpen && rootRef.current) rootRef.current.focus();
       }, [panelOpen]);
 
-      // 关闭时重置筛选、选择集与导入预览（组件保持挂载）。
+      // 关闭时重置筛选、选择集、导入预览与选项视图（组件保持挂载）。
       // 编辑草稿与 activeNoteId 跨开合保留（AC-02 裁决后的可辩护行为）。
       // 关闭时落盘未保存草稿并弃用清理空便签（UX-003、UX-004）。
       // editorFocusRequest 一并清除，避免新建标记残留到下次打开。
@@ -1895,6 +2262,7 @@ window.__ModuleLoader__.load({
         setKeywordInput('');
         setKeyword('');
         setPinnedOnly(false);
+        setOptionsOpen(false);
         setSelectedIds((previous) => (previous.size === 0 ? previous : new Set()));
         setImportPreview(null);
         runtime.editorFocusRequest = false;
@@ -2147,11 +2515,16 @@ window.__ModuleLoader__.load({
         setImportPreview(null);
       }
 
-      /** 面板键盘：Escape 关闭（有导入预览时先取消预览）；Tab 陷阱。 */
+      /** 面板键盘：Escape 关闭（选项视图开启先返回列表；有导入预览先取消预览）；Tab 陷阱。 */
       function handleRootKeyDown(event) {
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
+          if (optionsOpen) {
+            // 选项视图开启态：先返回列表视图（FR-015 保守默认，HLD 4.2）。
+            setOptionsOpen(false);
+            return;
+          }
           if (importPreview) {
             setImportPreview(null);
             return;
@@ -2167,6 +2540,20 @@ window.__ModuleLoader__.load({
       /** 面板打开态的点击关闭（遮罩；Q-08／TBD-10 未裁决，暂定关闭）。 */
       function handleMaskClose() {
         closePanel();
+      }
+
+      /** 设置写入（FR-015～FR-017）：经 prefsStore 写穿；失败报存储类提示（HLD 4.3）。 */
+      function handleSetPrefs(patch) {
+        runtime.prefs.set(patch).then((result) => {
+          if (!result.ok) toast.report('error', storageToastKey(result.reason));
+        });
+      }
+
+      /** 恢复默认（Q-12／D-21：恢复默认入口）。 */
+      function handleRestoreDefaults() {
+        runtime.prefs.reset().then((result) => {
+          if (!result.ok) toast.report('error', storageToastKey(result.reason));
+        });
       }
 
       if (!panelOpen) return null; // 关闭态渲染空节点（C-16）
@@ -2219,28 +2606,11 @@ window.__ModuleLoader__.load({
           })));
       }
 
-      return h(Panel, {
-        open: panelOpen,
-        onClose: handleMaskClose,
-        title: t('panel.title'),
-        closeLabel: t('panel.close'),
-        rootRef,
-        cardRef,
-        onKeyDown: handleRootKeyDown,
-        // 删除轻确认对话框（AC-01／D-08）：根级叠加层，独立于卡片。
-        overlay: confirmDeleteId != null
-          ? h(ConfirmDialog, {
-            title: t('panel.confirmDeleteTitle'),
-            body: t('panel.confirmDeleteBody'),
-            confirmLabel: t('panel.confirmDeleteConfirm'),
-            cancelLabel: t('panel.confirmDeleteCancel'),
-            onConfirm: handleConfirmDelete,
-            onCancel: handleCancelDelete,
-          })
-          : null,
-        children: h('div', { className: 'dn-panel-card-body', style: { display: 'flex', flexDirection: 'column', minHeight: 0 } },
+      /** 列表视图卡体（操作区／搜索／筛选／导入预览／列表／编辑区；FR-002～FR-014）。 */
+      function renderCardBody() {
+        return [
           // 操作区：新建、导入、导出（FR-003、FR-012、FR-013）
-          h('div', { className: 'dn-panel-toolbar' },
+          h('div', { className: 'dn-panel-toolbar', key: 'card-toolbar' },
             h(Button, { variant: 'primary', label: t('panel.new'), onClick: handleNew, disabled: !sessionId }),
             h(Button, {
               label: t('panel.import'),
@@ -2259,7 +2629,7 @@ window.__ModuleLoader__.load({
               onChange: handleImportFileChange,
             })),
           // 搜索区（FR-009）
-          h('div', { className: 'dn-panel-search' },
+          h('div', { className: 'dn-panel-search', key: 'card-search' },
             h(TextInput, {
               value: keywordInput,
               onChange: (event) => setKeywordInput(event.currentTarget.value),
@@ -2267,7 +2637,7 @@ window.__ModuleLoader__.load({
               label: t('panel.searchPlaceholder'),
             })),
           // 筛选区（FR-010；标签筛选随 v0.1.3／AC-04 移除）
-          h('div', { className: 'dn-panel-filters' },
+          h('div', { className: 'dn-panel-filters', key: 'card-filters' },
             h(Switch, {
               checked: pinnedOnly,
               label: t('panel.filterPinned'),
@@ -2276,7 +2646,7 @@ window.__ModuleLoader__.load({
             filtersActive ? h(Button, { label: t('panel.filterReset'), onClick: resetFilters }) : null),
           // 导入预览区（FR-013）：数量、冲突明细（UX-006）与策略动作。
           importPreview != null
-            ? h('div', { className: 'dn-import-preview', role: 'group', 'aria-label': t('panel.import') },
+            ? h('div', { className: 'dn-import-preview', role: 'group', 'aria-label': t('panel.import'), key: 'card-import-preview' },
               h('span', null, t('panel.importPreview', {
                 count: importPreview.plan.total,
                 conflicts: importPreview.plan.conflictCount,
@@ -2294,7 +2664,7 @@ window.__ModuleLoader__.load({
                 h(Button, { label: t('panel.importCancel'), onClick: () => setImportPreview(null) })))
             : null,
           // 列表区（FR-006）
-          h('div', { className: 'dn-panel-body' }, renderBody()),
+          h('div', { className: 'dn-panel-body', key: 'card-body' }, renderBody()),
           // 编辑区（FR-004、FR-007、FR-014；自动保存 AC-02、删除确认 AC-01）
           activeNote != null
             ? h(NoteEditor, {
@@ -2311,6 +2681,44 @@ window.__ModuleLoader__.load({
               onClose: handleCloseEditor,
             })
             : null,
+        ];
+      }
+
+      return h(Panel, {
+        open: panelOpen,
+        onClose: handleMaskClose,
+        title: t('panel.title'),
+        closeLabel: t('panel.close'),
+        // 选项区入口（FR-015）：设置图标按钮，切换选项视图（HLD 4.2）。
+        headerActions: h(IconButton, {
+          label: t('options.settings'),
+          pressed: optionsOpen,
+          onClick: () => setOptionsOpen(!optionsOpen),
+        }, h(SettingsGlyphIcon, { size: 14 })),
+        rootRef,
+        cardRef,
+        onKeyDown: handleRootKeyDown,
+        // 删除轻确认对话框（AC-01／D-08）：根级叠加层，独立于卡片。
+        overlay: confirmDeleteId != null
+          ? h(ConfirmDialog, {
+            title: t('panel.confirmDeleteTitle'),
+            body: t('panel.confirmDeleteBody'),
+            confirmLabel: t('panel.confirmDeleteConfirm'),
+            cancelLabel: t('panel.confirmDeleteCancel'),
+            onConfirm: handleConfirmDelete,
+            onCancel: handleCancelDelete,
+          })
+          : null,
+        children: h('div', { className: 'dn-panel-card-body', style: { display: 'flex', flexDirection: 'column', minHeight: 0 } },
+          // 选项视图（FR-015～FR-017）：开启时替换列表视图面；提示条两模式均可见。
+          optionsOpen
+            ? h(OptionsView, {
+              t,
+              prefs: prefsState,
+              onSet: handleSetPrefs,
+              onRestore: handleRestoreDefaults,
+            })
+            : renderCardBody(),
           // 面板内提示条
           h(FeedbackToast, { toast, t, variant: 'panel' })),
       });
@@ -2340,9 +2748,12 @@ window.__ModuleLoader__.load({
       // 运行时实例（基础设施层与领域模块层）。
       runtime.adapter = createStorageAdapter();
       runtime.store = createNotesStore({ adapter: runtime.adapter });
+      runtime.prefs = createPrefsStore({ adapter: runtime.adapter });
       runtime.ui = createUiStore();
       runtime.bridge = createSendBridge();
       runtime.toast = createToastSource();
+      // 设置加载（异步；加载期间用默认值——不阻断挂载，HLD 5.4）。
+      runtime.prefs.load();
 
       // 工具行入口（FR-001 修订，v0.1.3／AC-03）；order 暂定，安装后实机核验。
       ctx.slots.inject(SLOT_INPUT_RIGHT, () => ctx.slots.register({
@@ -2389,6 +2800,11 @@ window.__ModuleLoader__.load({
         AUTO_SAVE_DEBOUNCE_MS,
         PINNED_STRIP_LIMIT,
         TOAST_DISMISS_MS,
+        PREFS_KEY,
+        DEFAULT_PREFS,
+        ICON_SIZE_MIN,
+        ICON_SIZE_MAX,
+        LANGUAGE_OPTIONS,
         LOCALE_NS,
         SLOT_DOCK,
         SLOT_INPUT_RIGHT,
@@ -2405,6 +2821,10 @@ window.__ModuleLoader__.load({
         createUiStore,
         createSendBridge,
         createToastSource,
+        createPrefsStore,
+        normalizePrefs,
+        overrideLanguage,
+        interpolateTemplate,
         filterSortNotes,
         pinnedNotesOf,
         serializeExport,
