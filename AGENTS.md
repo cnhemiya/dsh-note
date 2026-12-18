@@ -67,6 +67,7 @@ dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯�
 | D-25 | 2026-12-18 | 审查阶段修改（第二轮，两项）：① 语言标签与下拉列表同行；② 图标大小标签与其输入行同行（设置项单行化，标签左控件右）。新增 .dn-options-row／.dn-options-select 样式，.dn-options-size 退役；HLD 4.4 同步；AC-05 不变（呈现层变更不改对外行为） | 用户指示（审查阶段布局修改）；单行化为呈现层变更，不涉及对外行为契约 | 维持两行结构（标签在上控件在下） | 用户指示（已裁决）；docs/spec/archive/work/work-v0.2.0/审查报告.md 审查阶段修改（第二轮）节；任务列表 T-029 |
 | D-26 | 2026-12-18 | work-v0.2.0 工作状态标志置 COMPLETE（REVIEW→COMPLETE，锁定）；整目录归档至 docs/spec/archive/work/work-v0.2.0/（D-13／D-14 体例：COMPLETE 标志与变更批注随目录迁移，不再变更；活文档引用指针同步改址） | 用户指示（「归档」收口）；验收报告「通过」（2026-12-18）、AC-05「已接受」、实机复验通过；沿 D-12／D-13 与 D-19 体例，COMPLETE 与归档一并执行 | 维持 REVIEW 延后归档；归档不置 COMPLETE | 用户指示（已裁决）；docs/spec/archive/work/work-v0.2.0/验收报告.md |
 | D-27 | 2026-12-18 | 新增 scripts/downsample_image.py 图像降采样工具（LANCZOS、目标宽度参数、缺省原地覆盖、不放大守卫；用户指示保存审查阶段采样脚本）；纯 Markdown 图片无法指定显示尺寸，降采样源图为各环境尺寸一致手段；首用 v0.2.0 README 截图 853×936→480×527 | 用户指示（保存脚本）；脚本三路径验证（降采样／不放大／--out） | 仅靠 HTML img width 属性（并非所有环境生效）；脚本不留存 | 用户指示（已裁决）；scripts/downsample_image.py |
+| D-28 | 2026-12-18 | 新增 docs/spec/workflows.md 工作流程分册：固化六流程——项目开发文档流程、逐单元模板复制（指针节）、审查阶段修改循环、归档收口、发版、复查文档审计；分册地图与文档导航登记 | 用户指示（「1 到 6 写到 spec 文档」）；此前流程散落会话与归档、未固化复用 | 散见各台账依据列与归档文档（不可复用） | 用户指示（已裁决）；docs/spec/workflows.md |
 
 ## 防错清单
 
@@ -88,3 +89,4 @@ dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯�
 - `docs/spec/known-limitations.md` —— 已知限制
 - `docs/spec/issue-ledger.md` —— 未收口与待取证
 - `docs/spec/git-workflow.md` —— 提交与发版规范
+- `docs/spec/workflows.md` —— 工作流程分册（单元生命周期与文档维护六流程，D-28）

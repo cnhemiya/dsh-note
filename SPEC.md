@@ -36,6 +36,7 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 | docs/spec/issue-ledger.md | 会话开始查未收口与待取证项 |
 | docs/spec/git-workflow.md | 提交、打 tag、推送前 |
 | docs/spec/templates/工作流程.md | 新工作单元建立与角色流程澄清时（默认工作流程，D-22） |
+| docs/spec/workflows.md | 工作单元生命周期节点——项目开发文档编写、审查阶段修改、归档收口、发版、复查文档时（D-28） |
 | docs/spec/archive/work/ | 完成版本工作记录（只读，D-13/D-14；历史追溯） |
 
 ## 当前基线
