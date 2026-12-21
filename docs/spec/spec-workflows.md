@@ -2,7 +2,7 @@
 
 [← 返回 SPEC 索引](../../SPEC.md)
 
-> 工作单元生命周期与文档维护流程。本册只记流程步骤；决策内容与凭据见各分册与 AGENTS.md 决策台账（指针，不复述）。
+> 工作单元生命周期与文档维护流程。本册只记流程步骤；决策内容与凭据见各分册与 docs/spec/decision-ledger.md（指针，不复述）。
 > 工作单元默认流程（角色分工与顺序）见 [templates/工作流程.md](templates/工作流程.md)（D-22）；本册为其生命周期配套流程。
 
 ## 1 项目开发文档流程
@@ -38,7 +38,7 @@
 1. 置 COMPLETE（REVIEW→COMPLETE，锁定；仅人可置改删）；
 2. 单元整目录迁 `docs/spec/archive/work/<单元>/`（D-13／D-14 体例）；COMPLETE 标志与变更批注随目录迁移、不再变更；
 3. 归档内 SRS 与验收报告附 D-11 路径批注（旧路径按批注解析）；
-4. 活文档引用指针同步改址：SPEC 索引指针行、AGENTS.md 台账依据列、behavior-changes 关联列、changelog 明细指针；
+4. 活文档引用指针同步改址：SPEC 索引指针行、decision-ledger.md 依据列、behavior-changes 关联列、changelog 明细指针；
 5. 记 D（含验收凭据）。
 
 首用：v0.2.0（D-26）；先例 v0.1.0／v0.1.3（D-12／D-13／D-19）。

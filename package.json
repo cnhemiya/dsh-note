@@ -1,12 +1,14 @@
 {
   "name": "@local/dsh-note",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "license": "MulanPSL-2.0",
   "private": true,
   "type": "module",
-  "description": "Session-scoped plain-text notes for DeepSeek Harness: create, edit, delete, pin, search, filter, JSON import/export, and send notes to the conversation. Data stays in the browser.",
+  "description": "Cross-conversation shared plain-text notes for DeepSeek Harness: create, edit, delete, pin, search, filter, JSON import/export, and send notes to the current conversation. Data stays in the browser.",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "pretest": "node scripts/build.mjs"
   },
   "exports": {
     ".": "./index.js",
@@ -31,6 +33,9 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation"
+      ],
+      "external": [
+        "react"
       ]
     }
   },
@@ -38,6 +43,7 @@
     "dsh": "^0.3.0-rc.2"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "jsdom": "^31.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
