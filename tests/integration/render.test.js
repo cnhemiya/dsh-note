@@ -150,12 +150,12 @@ describe('组件渲染集成', () => {
       await view.unmount();
     });
 
-    it('会话切换触发分区重载（effect 语义）', async () => {
+    it('会话切换写入 uiStore 当前会话（effect 语义；全局池跨对话共享）', async () => {
       const fake = createFakeInputActions();
       const view = mount(app.components['note-entry'], null);
       await view.render({ sessionId: 's1', inputActions: fake, t: identityTranslate, useDocumentPortal: null });
       await act(async () => {
-        await app.runtime.store.load('s1');
+        await app.runtime.store.load();
       });
       expect(app.runtime.store.getSnapshot().status).toBe('ready');
       // 重渲染为新会话：uiStore 切换并重置编辑对象
@@ -176,9 +176,9 @@ describe('组件渲染集成', () => {
     it('置顶条目渲染：摘要＋打开＋发送', async () => {
       let createdId = null;
       await act(async () => {
-        const created = await app.runtime.store.createNote('s1', 'pinned idea');
+        const created = await app.runtime.store.createNote('pinned idea');
         createdId = created.note.id;
-        await app.runtime.store.togglePin('s1', createdId);
+        await app.runtime.store.togglePin(createdId);
       });
       app.runtime.ui.setCurrentSessionId('s1');
 
@@ -203,6 +203,22 @@ describe('组件渲染集成', () => {
       expect(app.runtime.toast.getSnapshot().notice.key).toBe('panel.sendOk');
       await view.unmount();
     });
+
+    it('跨对话：会话 A 置顶的便签在会话 B 快捷条可见（FR-019；T-032 验收）', async () => {
+      await act(async () => {
+        const created = await app.runtime.store.createNote('pinned under s1');
+        await app.runtime.store.togglePin(created.note.id);
+      });
+      app.runtime.ui.setCurrentSessionId('s1');
+
+      const view = mount(app.components['note-pinned-strip'], null);
+      // 以会话 B 渲染：快捷条不再按当前会话过滤，s1 的置顶仍可见。
+      await view.render({ sessionId: 's2', inputActions: null, t: identityTranslate });
+      const items = view.container.querySelectorAll('.dn-pinned-item');
+      expect(items).toHaveLength(1);
+      expect(view.container.querySelector('.dn-pinned-text').textContent).toBe('pinned under s1');
+      await view.unmount();
+    });
   });
 
   describe('NotePanel（FR-002）', () => {
@@ -217,7 +233,7 @@ describe('组件渲染集成', () => {
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'panel note');
+        await app.runtime.store.createNote('panel note');
       });
       const view = mount(app.components['note-panel'], null);
       await view.render({ t: identityTranslate });
@@ -234,11 +250,26 @@ describe('组件渲染集成', () => {
       await view.unmount();
     });
 
+    it('跨对话：面板列表跨会话一致（会话 A 建、会话 B 见；FR-018；T-032 验收）', async () => {
+      await act(async () => {
+        await app.runtime.store.createNote('from conversation A');
+        await app.runtime.store.load();
+      });
+      app.runtime.ui.setPanelOpen(true);
+      app.runtime.ui.setCurrentSessionId('s2'); // 当前为会话 B
+      const view = mount(app.components['note-panel'], null);
+      await view.render({ t: identityTranslate });
+      // 列表跨全局池：会话 A 所建便签在会话 B 面板可见。
+      const summaries = Array.from(view.container.querySelectorAll('.dn-row-summary')).map((el) => el.textContent);
+      expect(summaries).toContain('from conversation A');
+      await view.unmount();
+    });
+
     it('打开态空列表：空态引导含新建按钮', async () => {
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');
       await act(async () => {
-        await app.runtime.store.load('s1');
+        await app.runtime.store.load();
       });
       const view = mount(app.components['note-panel'], null);
       await view.render({ t: identityTranslate });
@@ -250,11 +281,17 @@ describe('组件渲染集成', () => {
       await view.unmount();
     });
 
-    it('无会话：无会话空态', async () => {
+    it('无会话：列表仍全局可见（FR-018；HLD 4.2；T-034 审计修复——基线空态分支退役）', async () => {
+      await act(async () => {
+        await app.runtime.store.createNote('sessionless note');
+        await app.runtime.store.load();
+      });
       app.runtime.ui.setPanelOpen(true); // currentSessionId 保持 null
       const view = mount(app.components['note-panel'], null);
       await view.render({ t: identityTranslate });
-      expect(view.container.textContent).toContain('panel.noSessionTitle');
+      // 基线无会话空态已退役：无会话时全局池列表仍可见。
+      expect(view.container.textContent).not.toContain('panel.noSessionTitle');
+      expect(view.container.querySelector('.dn-row-summary').textContent).toBe('sessionless note');
       await view.unmount();
     });
 
@@ -278,7 +315,7 @@ describe('组件渲染集成', () => {
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'focus note');
+        await app.runtime.store.createNote('focus note');
       });
       const view = mount(app.components['note-panel'], null);
       await view.render({ t: identityTranslate });
@@ -321,7 +358,7 @@ describe('组件渲染集成', () => {
       const fake = createFakeInputActions();
       // 0) 预置带内容的便签（新建路径的内容为空，走 empty 分支；此处验证主路径）
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'chain send content');
+        await app.runtime.store.createNote('chain send content');
       });
       // 1) 入口渲染并同步引用
       const entryView = mount(app.components['note-entry'], null);
@@ -371,7 +408,7 @@ describe('组件渲染集成', () => {
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'doomed send');
+        await app.runtime.store.createNote('doomed send');
       });
       const view = mount(app.components['note-panel'], null);
       await view.render({ t: identityTranslate });
@@ -397,7 +434,7 @@ describe('组件渲染集成', () => {
 
     it('防抖窗口内显示未保存指示，窗口后自动落盘', async () => {
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'original');
+        await app.runtime.store.createNote('original');
       });
       const view = await openPanel();
       await click(view.container.querySelector('.dn-row-main'));
@@ -412,7 +449,7 @@ describe('组件渲染集成', () => {
       await settle(app.seam.AUTO_SAVE_DEBOUNCE_MS + 100);
       // 已落盘 store 与存储
       expect(app.runtime.store.getSnapshot().notes[0].content).toBe('auto-saved content');
-      expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes[0].content).toBe('auto-saved content');
+      expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes[0].content).toBe('auto-saved content');
       // 指示消失
       const cleanButton = findButton(view.container, '.dn-button', 'panel.save');
       expect(cleanButton).toBeTruthy();
@@ -423,8 +460,8 @@ describe('组件渲染集成', () => {
     it('切换便签时落盘上一草稿（UX-003）', async () => {
       let noteA = null;
       await act(async () => {
-        noteA = (await app.runtime.store.createNote('s1', 'note A')).note.id;
-        await app.runtime.store.createNote('s1', 'note B');
+        noteA = (await app.runtime.store.createNote('note A')).note.id;
+        await app.runtime.store.createNote('note B');
       });
       const view = await openPanel();
       // 打开 A 编辑区并改草稿
@@ -433,7 +470,7 @@ describe('组件渲染集成', () => {
       // 切换到 B：A 草稿落盘，编辑区同步为 B
       await click(findRowBySummary(view.container, 'note B').querySelector('.dn-row-main'));
       expect(app.runtime.store.getSnapshot().notes.find((n) => n.id === noteA).content).toBe('A edited');
-      expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes.find((n) => n.id === noteA).content).toBe('A edited');
+      expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes.find((n) => n.id === noteA).content).toBe('A edited');
       expect(view.container.querySelector('.dn-textarea').value).toBe('note B');
       await view.unmount();
     });
@@ -442,7 +479,7 @@ describe('组件渲染集成', () => {
       const fake = createFakeInputActions();
       app.runtime.bridge.setActions(fake);
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'original');
+        await app.runtime.store.createNote('original');
       });
       const view = await openPanel();
       await click(view.container.querySelector('.dn-row-main'));
@@ -464,7 +501,7 @@ describe('组件渲染集成', () => {
   describe('删除轻确认（AC-01／D-08）', () => {
     async function seedAndOpenPanel() {
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'doomed');
+        await app.runtime.store.createNote('doomed');
       });
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');
@@ -501,14 +538,14 @@ describe('组件渲染集成', () => {
       await click(confirmButton);
       expect(view.container.querySelector('[role="alertdialog"]')).toBeNull();
       expect(app.runtime.store.getSnapshot().notes).toHaveLength(0);
-      expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes).toHaveLength(0);
+      expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes).toHaveLength(0);
       expect(app.runtime.toast.getSnapshot().notice.key).toBe('panel.deleted');
       await view.unmount();
     });
 
     it('Escape 取消确认', async () => {
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'esc me');
+        await app.runtime.store.createNote('esc me');
       });
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');
@@ -553,7 +590,7 @@ describe('组件渲染集成', () => {
       await click(findButton(view.container, '.dn-icon-button', 'panel.closeEditor'));
       await settle(10); // 冲刷弃用清理
       expect(app.runtime.store.getSnapshot().notes).toHaveLength(0);
-      expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes).toHaveLength(0);
+      expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes).toHaveLength(0);
       expect(app.runtime.ui.getSnapshot().activeNoteId).toBeNull();
       await view.unmount();
     });
@@ -570,7 +607,7 @@ describe('组件渲染集成', () => {
       await click(view.container.querySelector('.dn-panel-mask'));
       await settle(10);
       expect(app.runtime.store.getSnapshot().notes).toHaveLength(0);
-      expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes).toHaveLength(0);
+      expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes).toHaveLength(0);
       await view.unmount();
     });
   });
@@ -578,7 +615,7 @@ describe('组件渲染集成', () => {
   describe('导入预览冲突明细（UX-006）', () => {
     it('预览渲染冲突明细摘要', async () => {
       await act(async () => {
-        await app.runtime.store.createNote('s1', 'existing');
+        await app.runtime.store.createNote('existing');
       });
       app.runtime.ui.setPanelOpen(true);
       app.runtime.ui.setCurrentSessionId('s1');

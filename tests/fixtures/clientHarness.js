@@ -81,7 +81,7 @@ export function createModuleInstance(options) {
 /**
  * 内存 KV 存储（storageAdapter DI 注入点）。
  * @param {Array<[string, string]>} [seed] 预置键值。
- * @returns {object} Storage 兼容对象，附 writeCount／setFailWrites／raw。
+ * @returns {object} Storage 兼容对象，附 writeCount／setFailWrites／length／key(i)／raw。
  */
 export function createMemoryStorage(seed) {
   const mem = new Map(seed || []);
@@ -104,6 +104,15 @@ export function createMemoryStorage(seed) {
       mem.delete(key);
     },
     clear: () => mem.clear(),
+    // Storage 兼容枚举面（v0.3.0 迁移须扫描 dsh-note:s:* 旧分区键）：length＋key(i)，
+    // 与真实 localStorage API 一致（enumerateKeys 优先标准面，raw Map 兜底）。
+    get length() {
+      return mem.size;
+    },
+    key: (index) => {
+      const keys = Array.from(mem.keys());
+      return index >= 0 && index < keys.length ? keys[index] : null;
+    },
     get raw() {
       return mem;
     },

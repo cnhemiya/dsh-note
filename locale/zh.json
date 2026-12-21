@@ -18,8 +18,6 @@
   "panel.loading": "加载中…",
   "panel.errorTitle": "读取便签失败",
   "panel.retry": "重试",
-  "panel.noSessionTitle": "当前没有选中的会话",
-  "panel.noSessionBody": "打开一个会话后再使用便签。",
   "panel.emptyTitle": "还没有便签",
   "panel.emptyBody": "点击「新建便签」记录第一条想法。",
   "panel.emptySearchTitle": "没有匹配的便签",
@@ -77,5 +75,9 @@
   "options.iconSize": "图标大小",
   "options.iconSizeHint": "{min}–{max} 像素",
   "options.iconSizeInvalid": "数值无效，已恢复默认（{size}）",
+  "options.panelWidth": "面板宽度",
+  "options.panelHeight": "面板高度",
+  "options.panelSizeHint": "{min}–{max} 像素",
+  "options.panelSizeInvalid": "数值无效，已恢复默认（{size}）",
   "options.restoreDefaults": "恢复默认"
 }

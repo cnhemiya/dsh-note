@@ -18,8 +18,6 @@
   "panel.loading": "Loading…",
   "panel.errorTitle": "Failed to load notes",
   "panel.retry": "Retry",
-  "panel.noSessionTitle": "No session selected",
-  "panel.noSessionBody": "Open a session to use notes.",
   "panel.emptyTitle": "No notes yet",
   "panel.emptyBody": "Select New note to write your first note.",
   "panel.emptySearchTitle": "No matching notes",
@@ -77,5 +75,9 @@
   "options.iconSize": "Icon size",
   "options.iconSizeHint": "{min}–{max} px",
   "options.iconSizeInvalid": "Invalid value; reverted to the default ({size})",
+  "options.panelWidth": "Panel width",
+  "options.panelHeight": "Panel height",
+  "options.panelSizeHint": "{min}–{max} px",
+  "options.panelSizeInvalid": "Invalid value; reverted to the default ({size})",
   "options.restoreDefaults": "Restore defaults"
 }

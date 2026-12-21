@@ -1,4 +1,4 @@
-// 集成测试：注册层、端到端流程（node 环境；内存 KV 存储注入）。
+// 集成测试：注册层、端到端流程（node 环境；内存 KV 存储注入；v0.3.0 全局池 C-17／AC-06）。
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   applyPlugin,
@@ -68,7 +68,7 @@ describe('注册层（T-004 验收）', () => {
   });
 });
 
-describe('端到端：新建→持久化→列表→置顶→快捷条一致性', () => {
+describe('端到端：新建→持久化→列表→置顶→快捷条一致性（v0.3.0 全局池）', () => {
   let storage;
   let restore;
   let app;
@@ -81,15 +81,16 @@ describe('端到端：新建→持久化→列表→置顶→快捷条一致性'
     restore();
   });
 
-  it('全链路一致（FR-003～FR-008）', async () => {
+  it('全链路一致（FR-003～FR-008；全局池无会话）', async () => {
     const { runtime, seam } = app;
-    await runtime.store.load('s1');
+    await runtime.store.load();
     expect(runtime.store.getSnapshot().status).toBe('ready');
 
     // 新建并持久化（FR-003）
-    const created = await runtime.store.createNote('s1', 'quick idea');
+    const created = await runtime.store.createNote('quick idea');
     expect(created.ok).toBe(true);
-    const storedAfterCreate = JSON.parse(storage.raw.get('dsh-note:s:s1'));
+    expect('sessionId' in created.note).toBe(false); // v0.3.0：实体无会话
+    const storedAfterCreate = JSON.parse(storage.raw.get('dsh-note:notes'));
     expect(storedAfterCreate.notes).toHaveLength(1);
     expect(storedAfterCreate.notes[0].content).toBe('quick idea');
 
@@ -97,24 +98,24 @@ describe('端到端：新建→持久化→列表→置顶→快捷条一致性'
     expect(runtime.store.getSnapshot().notes.map((n) => n.id)).toEqual([created.note.id]);
 
     // 置顶后快捷条选择器一致（FR-007、FR-008）
-    await runtime.store.togglePin('s1', created.note.id);
+    await runtime.store.togglePin(created.note.id);
     const pinned = seam.pinnedNotesOf(runtime.store.getSnapshot().notes);
     expect(pinned.map((n) => n.id)).toEqual([created.note.id]);
-    expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes[0].pinned).toBe(true);
+    expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes[0].pinned).toBe(true);
 
     // 编辑并持久化（FR-004）
-    await runtime.store.updateNote('s1', created.note.id, { content: 'quick idea v2' });
-    expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes[0].content).toBe('quick idea v2');
+    await runtime.store.updateNote(created.note.id, { content: 'quick idea v2' });
+    expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes[0].content).toBe('quick idea v2');
     expect(runtime.store.getSnapshot().notes[0].content).toBe('quick idea v2');
 
     // 删除并持久化（FR-005）
-    await runtime.store.deleteNote('s1', created.note.id);
-    expect(JSON.parse(storage.raw.get('dsh-note:s:s1')).notes).toHaveLength(0);
+    await runtime.store.deleteNote(created.note.id);
+    expect(JSON.parse(storage.raw.get('dsh-note:notes')).notes).toHaveLength(0);
     expect(runtime.store.getSnapshot().notes).toHaveLength(0);
   });
 });
 
-describe('端到端：会话切换重载与旧快照丢弃（C-12）', () => {
+describe('端到端：会话分区迁移与全局池跨对话可见（v0.3.0，C-17／AC-06）', () => {
   let storage;
   let restore;
   beforeEach(() => {
@@ -131,36 +132,30 @@ describe('端到端：会话切换重载与旧快照丢弃（C-12）', () => {
     restore();
   });
 
-  it('切换读取新分区；回切读回原分区', async () => {
+  it('旧分区迁移并入全局池：跨对话可见、旧键删除、sessionId 丢弃', async () => {
     const app = applyPlugin();
-    await app.runtime.store.load('s1');
-    expect(app.runtime.store.getSnapshot().notes.map((n) => n.id)).toEqual(['a1']);
-    await app.runtime.store.load('s2');
-    expect(app.runtime.store.getSnapshot().notes.map((n) => n.id)).toEqual(['a2']);
-    await app.runtime.store.load('s1');
-    expect(app.runtime.store.getSnapshot().notes.map((n) => n.id)).toEqual(['a1']);
-  });
-
-  it('并发切换时旧会话迟到结果丢弃', async () => {
-    const app = applyPlugin();
-    const slow = app.runtime.store.load('s1');
-    const fast = app.runtime.store.load('s2');
-    await Promise.all([slow, fast]);
+    await app.runtime.store.load();
     const snapshot = app.runtime.store.getSnapshot();
-    expect(snapshot.sessionId).toBe('s2');
-    expect(snapshot.notes.map((n) => n.id)).toEqual(['a2']);
+    expect(snapshot.status).toBe('ready');
+    expect(snapshot.notes.map((n) => n.id).sort()).toEqual(['a1', 'a2']);
+    expect(snapshot.notes.every((n) => !('sessionId' in n))).toBe(true);
+    expect(storage.raw.has('dsh-note:s:s1')).toBe(false);
+    expect(storage.raw.has('dsh-note:s:s2')).toBe(false);
   });
 
-  it('空会话标识回到 idle', async () => {
+  it('跨对话可见：uiStore 会话切换后为同一全局池快照', async () => {
     const app = applyPlugin();
-    await app.runtime.store.load('s1');
-    await app.runtime.store.load(null);
-    expect(app.runtime.store.getSnapshot().status).toBe('idle');
-    expect(app.runtime.store.getSnapshot().sessionId).toBeNull();
+    await app.runtime.store.load();
+    app.runtime.ui.setCurrentSessionId('s1');
+    const underS1 = app.runtime.store.getSnapshot().notes.map((n) => n.id).sort();
+    app.runtime.ui.setCurrentSessionId('s2');
+    const underS2 = app.runtime.store.getSnapshot().notes.map((n) => n.id).sort();
+    expect(underS1).toEqual(['a1', 'a2']);
+    expect(underS2).toEqual(['a1', 'a2']); // 同一全局池，与当前会话无关
   });
 });
 
-describe('端到端：导入 plan→apply→存储状态全链路（FR-013）', () => {
+describe('端到端：导入 plan→apply→存储状态全链路（FR-013；v0.3.0 全局池）', () => {
   let storage;
   let restore;
   beforeEach(() => {
@@ -174,20 +169,19 @@ describe('端到端：导入 plan→apply→存储状态全链路（FR-013）', 
     restore();
   });
 
-  it('导出文件经解析、预览、策略执行后落存储', async () => {
+  it('导出文件经解析、预览、策略执行后落全局池（无 sessionId）', async () => {
     const app = applyPlugin();
     const { seam } = app;
-    await app.runtime.store.load('s1');
+    await app.runtime.store.load(); // 触发迁移：s1 分区并入全局池
     const existing = app.runtime.store.getSnapshot().notes;
 
-      // 构造导出文件（模拟另一会话导出）；首条保留 tags 为旧形态条目，规范化忽略（AC-04）。
-      const exported = seam.serializeExport({
-        sessionId: 'other',
-        notes: [
-          { id: 'a', sessionId: 'other', content: 'imported-a', tags: ['imp'], pinned: false, createdAt: 1, updatedAt: 99 },
-          { id: 'z', sessionId: 'other', content: 'imported-z', pinned: false, createdAt: 1, updatedAt: 5 },
-        ],
-      });
+    // 构造导出文件（模拟另一会话导出）；首条保留 tags 为旧形态条目，规范化忽略（AC-04）。
+    const exported = seam.serializeExport({
+      notes: [
+        { id: 'a', sessionId: 'other', content: 'imported-a', tags: ['imp'], pinned: false, createdAt: 1, updatedAt: 99 },
+        { id: 'z', sessionId: 'other', content: 'imported-z', pinned: false, createdAt: 1, updatedAt: 5 },
+      ],
+    });
     const parsed = seam.parseImport(exported);
     expect(parsed.ok).toBe(true);
 
@@ -198,29 +192,29 @@ describe('端到端：导入 plan→apply→存储状态全链路（FR-013）', 
     expect(plan.conflictIds).toEqual(['a']);
 
     // 策略执行：覆盖
-    const result = await app.runtime.store.importNotes('s1', parsed.notes, 'overwrite');
+    const result = await app.runtime.store.importNotes(parsed.notes, 'overwrite');
     expect(result.ok).toBe(true);
     expect(result.applied).toBe(2);
     expect(result.skipped).toBe(0);
 
-    // 存储状态核对：归属当前会话、冲突项被替换、新条合入
-    const stored = JSON.parse(storage.raw.get('dsh-note:s:s1'));
+    // 存储状态核对：全局池、冲突项被替换、新条合入、无 sessionId（C-17）
+    const stored = JSON.parse(storage.raw.get('dsh-note:notes'));
     expect(stored.notes).toHaveLength(2);
     const storedA = stored.notes.find((n) => n.id === 'a');
     expect(storedA.content).toBe('imported-a');
-    expect(storedA.sessionId).toBe('s1');
-    expect(stored.notes.find((n) => n.id === 'z').sessionId).toBe('s1');
+    expect('sessionId' in storedA).toBe(false);
+    expect('sessionId' in stored.notes.find((n) => n.id === 'z')).toBe(false);
   });
 
   it('跳过策略保留本地冲突项', async () => {
     const app = applyPlugin();
-    await app.runtime.store.load('s1');
-    const result = await app.runtime.store.importNotes('s1', [
+    await app.runtime.store.load();
+    const result = await app.runtime.store.importNotes([
       { id: 'a', sessionId: 'other', content: 'imported-a', pinned: false, createdAt: 1, updatedAt: 99 },
     ], 'skip');
     expect(result.applied).toBe(0);
     expect(result.skipped).toBe(1);
-    const stored = JSON.parse(storage.raw.get('dsh-note:s:s1'));
+    const stored = JSON.parse(storage.raw.get('dsh-note:notes'));
     expect(stored.notes[0].content).toBe('local-a');
   });
 });

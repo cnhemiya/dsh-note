@@ -191,7 +191,7 @@ describe('选项区集成（v0.2.0，AC-05）', () => {
     expect(app.runtime.prefs.getSnapshot().language).toBe('en');
     // 持久化于浏览器级全局键（非会话分区）。
     const stored = JSON.parse(storage.raw.get('dsh-note:prefs'));
-    expect(stored).toEqual({ language: 'en', iconSize: 20 });
+    expect(stored).toEqual({ language: 'en', iconSize: 20, panelWidth: 380, panelHeight: 640 });
     // en 覆盖生效后下拉选项即时以英文字典渲染（选项标签自名）。
     const options = Array.from(select.querySelectorAll('option'));
     expect(options[2].textContent).toBe('English');
@@ -255,21 +255,97 @@ describe('选项区集成（v0.2.0，AC-05）', () => {
     await view.unmount();
   });
 
-  it('恢复默认：语言与图标大小一并回落，按钮与图标大小设置同行（Q-12／D-21；D-24 修订）', async () => {
+  it('恢复默认：语言、图标大小与面板大小一并回落，按钮与图标大小设置同行（Q-12／D-21；D-24 修订；FR-020）', async () => {
     await act(async () => {
-      await app.runtime.prefs.set({ language: 'zh', iconSize: 28 });
+      await app.runtime.prefs.set({ language: 'zh', iconSize: 28, panelWidth: 500, panelHeight: 800 });
     });
     const { view } = await openOptions();
     // 恢复默认钮：图标大小设置行内唯一按钮（D-24 同行；D-25 单行化 .dn-options-row）。
     const restoreButton = view.container.querySelector('.dn-options-row button');
     expect(restoreButton, '恢复默认与图标大小设置同行').toBeTruthy();
     await click(restoreButton);
-    expect(app.runtime.prefs.getSnapshot()).toEqual({ language: 'auto', iconSize: 20 });
-    expect(JSON.parse(storage.raw.get('dsh-note:prefs'))).toEqual({ language: 'auto', iconSize: 20 });
+    expect(app.runtime.prefs.getSnapshot()).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
+    expect(JSON.parse(storage.raw.get('dsh-note:prefs'))).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
     // 控件状态同步回落。
     const select = view.container.querySelector('.dn-options select');
     expect(select.value).toBe('auto');
     expect(view.container.querySelector('.dn-options-size-input').value).toBe('20');
+    expect(findByAria(view.container, 'input', 'options.panelWidth').value).toBe('380');
+    expect(findByAria(view.container, 'input', 'options.panelHeight').value).toBe('640');
+    await view.unmount();
+  });
+
+  it('面板大小：合法提交即生效并持久化，边界 320／1280 合法（FR-020／D-30）', async () => {
+    const { view } = await openOptions();
+    const widthInput = findByAria(view.container, 'input', 'options.panelWidth');
+    expect(widthInput, '面板宽度控件存在').toBeTruthy();
+    expect(widthInput.value).toBe('380');
+    // 合法提交：500 生效并持久化。
+    await typeInto(widthInput, '500');
+    await act(async () => {
+      widthInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(app.runtime.prefs.getSnapshot().panelWidth).toBe(500);
+    expect(JSON.parse(storage.raw.get('dsh-note:prefs')).panelWidth).toBe(500);
+    // 边界值 320 合法（下限）。
+    await typeInto(widthInput, '320');
+    await act(async () => {
+      widthInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(app.runtime.prefs.getSnapshot().panelWidth).toBe(320);
+    // 边界值 1280 合法（上限）。
+    await typeInto(widthInput, '1280');
+    await act(async () => {
+      widthInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(app.runtime.prefs.getSnapshot().panelWidth).toBe(1280);
+    expect(view.container.querySelector('.dn-options-hint')).toBeNull();
+    await view.unmount();
+  });
+
+  it('面板大小：越界与非整数回落默认并内联提示（FR-020／D-30）', async () => {
+    const { view } = await openOptions();
+    const heightInput = findByAria(view.container, 'input', 'options.panelHeight');
+    expect(heightInput, '面板高度控件存在').toBeTruthy();
+    expect(heightInput.value).toBe('640');
+    // 越界 319（低于下限）：不提交，内联提示，草稿回落。
+    await typeInto(heightInput, '319');
+    await act(async () => {
+      heightInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(app.runtime.prefs.getSnapshot().panelHeight).toBe(640);
+    const hint = view.container.querySelector('.dn-options-hint');
+    expect(hint).toBeTruthy();
+    expect(hint.textContent).toBe('options.panelSizeInvalid'); // identity 翻译回显键名
+    expect(heightInput.value).toBe('640');
+    // 越界 1281（超上限）与非整数 800.5 同样回落。
+    await typeInto(heightInput, '1281');
+    await act(async () => {
+      heightInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(app.runtime.prefs.getSnapshot().panelHeight).toBe(640);
+    await typeInto(heightInput, '800.5');
+    await act(async () => {
+      heightInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(app.runtime.prefs.getSnapshot().panelHeight).toBe(640);
+    await view.unmount();
+  });
+
+  it('面板卡片尺寸 prefs 驱动：设置变化即时反映到卡片内联样式（FR-020）', async () => {
+    const view = mount(app.components['note-panel']);
+    await view.render({ t: identityTranslate });
+    await act(async () => {
+      app.runtime.ui.setPanelOpen(true);
+    });
+    const card = view.container.querySelector('.dn-panel-card');
+    expect(card.style.width).toBe('380px');
+    expect(card.style.maxHeight).toBe('640px');
+    await act(async () => {
+      await app.runtime.prefs.set({ panelWidth: 500, panelHeight: 800 });
+    });
+    expect(card.style.width).toBe('500px');
+    expect(card.style.maxHeight).toBe('800px');
     await view.unmount();
   });
 

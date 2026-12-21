@@ -1,4 +1,4 @@
-// 单元测试：importExport（HLD 4.3；契约 C-11；FR-012、FR-013）。
+// 单元测试：importExport（HLD 4.3；契约 C-11；FR-012、FR-013；v0.3.0 全局池无 sessionId／AC-06）。
 import { describe, it, expect } from 'vitest';
 import { createModuleInstance } from '../fixtures/clientHarness.js';
 
@@ -7,7 +7,6 @@ const seam = createModuleInstance().seam;
 function note(id, overrides) {
   return {
     id,
-    sessionId: 's1',
     content: 'content',
     pinned: false,
     createdAt: 1,
@@ -16,36 +15,38 @@ function note(id, overrides) {
   };
 }
 
-describe('serializeExport：导出格式（C-11）', () => {
-  it('含 schemaVersion、sessionId、exportedAt 与 notes；合法 JSON；条目无 tags（AC-04）', () => {
+describe('serializeExport：导出格式（C-11；v0.3.0 无 sessionId）', () => {
+  it('含 schemaVersion、exportedAt 与 notes；顶层无 sessionId；条目无 tags 与 sessionId', () => {
     const notes = [note('a'), note('b')];
-    const text = seam.serializeExport({ sessionId: 's1', notes });
+    const text = seam.serializeExport({ notes });
     const parsed = JSON.parse(text);
-    expect(parsed.schemaVersion).toBe(2); // v0.1.3：1→2（D-17／AC-04）
-    expect(parsed.sessionId).toBe('s1');
+    expect(parsed.schemaVersion).toBe(3); // v0.3.0：2→3（AC-06）
+    expect('sessionId' in parsed).toBe(false); // v0.3.0：顶层去 sessionId（全局化）
     expect(typeof parsed.exportedAt).toBe('number');
     expect(parsed.notes).toHaveLength(2);
     expect(parsed.notes.every((n) => !('tags' in n))).toBe(true);
+    expect(parsed.notes.every((n) => !('sessionId' in n))).toBe(true);
   });
 
-  it('缺省输入降级为空 notes 与空 sessionId', () => {
+  it('缺省输入降级为空 notes（无 sessionId）', () => {
     const parsed = JSON.parse(seam.serializeExport({}));
     expect(parsed.notes).toEqual([]);
-    expect(parsed.sessionId).toBe('');
+    expect('sessionId' in parsed).toBe(false);
   });
 });
 
 describe('parseImport：解析与失败原因', () => {
-  it('导出再导入往返无损（C-11；新格式无 tags）', () => {
+  it('导出再导入往返无损（C-11；新格式无 tags 与 sessionId）', () => {
     const notes = [
       note('a', { content: '保留', pinned: true }),
       note('b', { content: 'multi\nline', updatedAt: 99 }),
     ];
-    const text = seam.serializeExport({ sessionId: 's1', notes });
+    const text = seam.serializeExport({ notes });
     const parsed = seam.parseImport(text);
     expect(parsed.ok).toBe(true);
     expect(parsed.notes).toEqual(notes);
     expect(parsed.notes.every((n) => !('tags' in n))).toBe(true);
+    expect(parsed.notes.every((n) => !('sessionId' in n))).toBe(true);
   });
 
   it('非法 JSON：bad-json', () => {
@@ -56,12 +57,17 @@ describe('parseImport：解析与失败原因', () => {
     expect(seam.parseImport(null)).toEqual({ ok: false, reason: 'bad-json' });
   });
 
-  it('缺版本或未来版本：bad-version', () => {
+  it('缺版本或未来版本（4）：bad-version', () => {
     expect(seam.parseImport(JSON.stringify({ notes: [] }))).toEqual({ ok: false, reason: 'bad-version' });
-    expect(seam.parseImport(JSON.stringify({ schemaVersion: 3, notes: [note('a')] }))).toEqual({ ok: false, reason: 'bad-version' });
+    expect(seam.parseImport(JSON.stringify({ schemaVersion: 4, notes: [note('a')] }))).toEqual({ ok: false, reason: 'bad-version' });
   });
 
-  it('旧版 v1 文件可导入：tags 静默丢弃、内容无损（AC-04／Q-11）', () => {
+  it('当前版本（3）可导入', () => {
+    const parsed = seam.parseImport(JSON.stringify({ schemaVersion: 3, notes: [note('a')] }));
+    expect(parsed.ok).toBe(true);
+  });
+
+  it('旧版 v1 文件可导入：tags 与 sessionId 静默丢弃、内容无损（AC-04／Q-11）', () => {
     const text = JSON.stringify({
       schemaVersion: 1,
       sessionId: 'old',
@@ -72,6 +78,21 @@ describe('parseImport：解析与失败原因', () => {
     expect(parsed.notes).toHaveLength(1);
     expect(parsed.notes[0].content).toBe('legacy');
     expect(parsed.notes[0].tags).toBeUndefined();
+    expect(parsed.notes[0].sessionId).toBeUndefined(); // v0.3.0：sessionId 丢弃
+  });
+
+  it('旧版 v2 文件可导入：sessionId 静默丢弃、内容无损（AC-06）', () => {
+    const text = JSON.stringify({
+      schemaVersion: 2,
+      sessionId: 'old',
+      notes: [{ id: 'a', sessionId: 's-old', content: 'v2 note', pinned: true, createdAt: 1, updatedAt: 2 }],
+    });
+    const parsed = seam.parseImport(text);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.notes).toHaveLength(1);
+    expect(parsed.notes[0].content).toBe('v2 note');
+    expect(parsed.notes[0].sessionId).toBeUndefined(); // v0.3.0：sessionId 丢弃
+    expect(parsed.notes[0].pinned).toBe(true);
   });
 
   it('缺 notes 数组：no-notes', () => {
@@ -85,7 +106,7 @@ describe('parseImport：解析与失败原因', () => {
 
   it('部分条目非法时仅丢弃非法项', () => {
     const parsed = seam.parseImport(JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       notes: [note('a'), { id: 'b', sessionId: 's1', content: 'ok' }, null],
     }));
     expect(parsed.ok).toBe(true);

@@ -44,20 +44,16 @@ describe('formatTimestamp（locale 传递与回退）', () => {
   });
 });
 
-describe('exportFileName（Q-10 暂定命名）', () => {
-  it('形态 dsh-note-<会话前缀>-<时间戳>.json', () => {
+describe('exportFileName（Q-10 暂定命名；v0.3.0 全局池固定 scope）', () => {
+  it('形态 dsh-note-notes-<时间戳>.json（无会话段）', () => {
+    const name = seam.exportFileName();
+    expect(name).toMatch(/^dsh-note-notes-\d{4}-\d{2}-\d{2}\d{6}\.json$/);
+  });
+
+  it('v0.3.0：与会话无关——传会话标识亦不改变固定 scope', () => {
     const name = seam.exportFileName('sess-abc-123456789');
-    expect(name).toMatch(/^dsh-note-sess-abc-\d{4}-\d{2}-\d{2}\d{6}\.json$/);
-  });
-
-  it('会话标识截断为 8 字符', () => {
-    const name = seam.exportFileName('abcdefgh-ijkl');
-    expect(name.startsWith('dsh-note-abcdefgh-')).toBe(true);
-  });
-
-  it('空会话标识回退 session', () => {
-    expect(seam.exportFileName('')).toMatch(/^dsh-note-session-\d{4}-\d{2}-\d{2}\d{6}\.json$/);
-    expect(seam.exportFileName(null)).toMatch(/^dsh-note-session-/);
+    expect(name).toMatch(/^dsh-note-notes-/);
+    expect(name).not.toContain('sess');
   });
 });
 

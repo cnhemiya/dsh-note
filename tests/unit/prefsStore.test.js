@@ -1,5 +1,5 @@
 // 单元测试：normalizePrefs 与 prefsStore（v0.2.0；HLD 4.3／5.4；FR-015～FR-017）。
-// 另含语言覆盖解析（overrideLanguage／interpolateTemplate）与语言包键镜像核验。
+// 另含语言覆盖解析（overrideLanguage／interpolateTemplate）与语言包键单一出处核验（T-039／D-32）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
@@ -26,18 +26,18 @@ function fakeAdapter(options) {
 
 describe('normalizePrefs：读时规范化（HLD 5.4；Q-12／D-21 回落语义）', () => {
   it('合法值直通', () => {
-    expect(seam.normalizePrefs({ language: 'zh', iconSize: 24 })).toEqual({ language: 'zh', iconSize: 24 });
-    expect(seam.normalizePrefs({ language: 'auto', iconSize: 12 })).toEqual({ language: 'auto', iconSize: 12 });
-    expect(seam.normalizePrefs({ language: 'en', iconSize: 28 })).toEqual({ language: 'en', iconSize: 28 });
-    expect(seam.normalizePrefs({ iconSize: 256 })).toEqual({ language: 'auto', iconSize: 256 }); // D-24 上限
+    expect(seam.normalizePrefs({ language: 'zh', iconSize: 24 })).toEqual({ language: 'zh', iconSize: 24, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs({ language: 'auto', iconSize: 12 })).toEqual({ language: 'auto', iconSize: 12, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs({ language: 'en', iconSize: 28 })).toEqual({ language: 'en', iconSize: 28, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs({ iconSize: 256 })).toEqual({ language: 'auto', iconSize: 256, panelWidth: 380, panelHeight: 640 }); // D-24 上限
   });
 
   it('缺失或非对象回落默认', () => {
-    expect(seam.normalizePrefs(null)).toEqual({ language: 'auto', iconSize: 20 });
-    expect(seam.normalizePrefs(undefined)).toEqual({ language: 'auto', iconSize: 20 });
-    expect(seam.normalizePrefs('str')).toEqual({ language: 'auto', iconSize: 20 });
-    expect(seam.normalizePrefs([])).toEqual({ language: 'auto', iconSize: 20 });
-    expect(seam.normalizePrefs({})).toEqual({ language: 'auto', iconSize: 20 });
+    expect(seam.normalizePrefs(null)).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs(undefined)).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs('str')).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs([])).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
+    expect(seam.normalizePrefs({})).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
   });
 
   it('language 非枚举回落 auto', () => {
@@ -53,12 +53,29 @@ describe('normalizePrefs：读时规范化（HLD 5.4；Q-12／D-21 回落语义�
     expect(seam.normalizePrefs({ iconSize: '24' }).iconSize).toBe(20);
     expect(seam.normalizePrefs({ iconSize: NaN }).iconSize).toBe(20);
   });
+
+  it('panelWidth／panelHeight 非整数、越界或错类型回落默认；边界值合法（FR-020／D-30）', () => {
+    expect(seam.normalizePrefs({ panelWidth: 319 }).panelWidth).toBe(380);
+    expect(seam.normalizePrefs({ panelWidth: 1281 }).panelWidth).toBe(380);
+    expect(seam.normalizePrefs({ panelWidth: 500.5 }).panelWidth).toBe(380);
+    expect(seam.normalizePrefs({ panelWidth: '500' }).panelWidth).toBe(380);
+    expect(seam.normalizePrefs({ panelHeight: 319 }).panelHeight).toBe(640);
+    expect(seam.normalizePrefs({ panelHeight: 1281 }).panelHeight).toBe(640);
+    expect(seam.normalizePrefs({ panelHeight: NaN }).panelHeight).toBe(640);
+    // 边界值 320／1280 合法；中段值直通。
+    expect(seam.normalizePrefs({ panelWidth: 320 }).panelWidth).toBe(320);
+    expect(seam.normalizePrefs({ panelWidth: 1280 }).panelWidth).toBe(1280);
+    expect(seam.normalizePrefs({ panelWidth: 500 }).panelWidth).toBe(500);
+    expect(seam.normalizePrefs({ panelHeight: 320 }).panelHeight).toBe(320);
+    expect(seam.normalizePrefs({ panelHeight: 1280 }).panelHeight).toBe(1280);
+    expect(seam.normalizePrefs({ panelHeight: 800 }).panelHeight).toBe(800);
+  });
 });
 
 describe('createPrefsStore：快照＋订阅＋写穿（HLD 4.3）', () => {
   it('初始快照为默认值', () => {
     const store = seam.createPrefsStore({ adapter: fakeAdapter() });
-    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20 });
+    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
   });
 
   it('load 读取存量并规范化（越界字段回落）', async () => {
@@ -66,13 +83,13 @@ describe('createPrefsStore：快照＋订阅＋写穿（HLD 4.3）', () => {
       adapter: fakeAdapter({ stored: { language: 'en', iconSize: 257 } }),
     });
     await store.load();
-    expect(store.getSnapshot()).toEqual({ language: 'en', iconSize: 20 }); // 257 越界（D-24 上限 256）→ 20
+    expect(store.getSnapshot()).toEqual({ language: 'en', iconSize: 20, panelWidth: 380, panelHeight: 640 }); // 257 越界（D-24 上限 256）→ 20
   });
 
   it('load 缺键保持默认', async () => {
     const store = seam.createPrefsStore({ adapter: fakeAdapter({ stored: null }) });
     await store.load();
-    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20 });
+    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
   });
 
   it('load 读取失败保持默认且永 reject（corrupt 不阻断面板，HLD 5.4）', async () => {
@@ -80,7 +97,7 @@ describe('createPrefsStore：快照＋订阅＋写穿（HLD 4.3）', () => {
       adapter: fakeAdapter({ readThrows: Object.assign(new Error('corrupt'), { reason: 'corrupt' }) }),
     });
     await expect(store.load()).resolves.toBeUndefined();
-    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20 });
+    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
   });
 
   it('set 先发布后持久化（写穿）并通知订阅者', async () => {
@@ -92,7 +109,7 @@ describe('createPrefsStore：快照＋订阅＋写穿（HLD 4.3）', () => {
     expect(result).toEqual({ ok: true });
     expect(store.getSnapshot().language).toBe('zh');
     expect(adapter.calls.write).toHaveLength(1);
-    expect(adapter.calls.write[0]).toEqual({ language: 'zh', iconSize: 20 });
+    expect(adapter.calls.write[0]).toEqual({ language: 'zh', iconSize: 20, panelWidth: 380, panelHeight: 640 });
     expect(notifications).toBe(1);
   });
 
@@ -126,8 +143,8 @@ describe('createPrefsStore：快照＋订阅＋写穿（HLD 4.3）', () => {
     await store.set({ language: 'en', iconSize: 28 });
     const result = await store.reset();
     expect(result).toEqual({ ok: true });
-    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20 });
-    expect(adapter.calls.write[adapter.calls.write.length - 1]).toEqual({ language: 'auto', iconSize: 20 });
+    expect(store.getSnapshot()).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
+    expect(adapter.calls.write[adapter.calls.write.length - 1]).toEqual({ language: 'auto', iconSize: 20, panelWidth: 380, panelHeight: 640 });
   });
 
   it('subscribe 退订生效', async () => {
@@ -165,7 +182,7 @@ describe('语言覆盖解析（FR-016／裁决 1c／2a）', () => {
   });
 });
 
-describe('语言包键：options.* 十键与 locale JSON 镜像（C-14；HLD 4.5）', () => {
+describe('语言包键：options.* 十四键与 locale JSON 单一出处（C-14；HLD 4.5；T-039）', () => {
   const OPTIONS_KEYS = [
     'options.settings',
     'options.title',
@@ -176,10 +193,14 @@ describe('语言包键：options.* 十键与 locale JSON 镜像（C-14；HLD 4.5
     'options.iconSize',
     'options.iconSizeHint',
     'options.iconSizeInvalid',
+    'options.panelWidth',
+    'options.panelHeight',
+    'options.panelSizeHint',
+    'options.panelSizeInvalid',
     'options.restoreDefaults',
   ];
 
-  it('en／zh 内联字典均含全部 options.* 键且为字符串', () => {
+  it('en／zh 字典均含全部 options.* 键且为字符串', () => {
     for (const key of OPTIONS_KEYS) {
       expect(typeof seam.DICTIONARIES.en[key]).toBe('string');
       expect(typeof seam.DICTIONARIES.zh[key]).toBe('string');
@@ -194,7 +215,7 @@ describe('语言包键：options.* 十键与 locale JSON 镜像（C-14；HLD 4.5
     expect(seam.DICTIONARIES.zh['options.languageEn']).toBe('English');
   });
 
-  it('内联字典与 locale/*.json UI 键集镜像一致（剔除 meta）', () => {
+  it('字典与 locale/*.json UI 键集一致（单一出处，剔除 meta；守卫 locale.js 剔除逻辑）', () => {
     const root = path.resolve(__dirname, '../..');
     const jsonEn = Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'locale/en.json'), 'utf8')))
       .filter((key) => key !== 'meta').sort();
