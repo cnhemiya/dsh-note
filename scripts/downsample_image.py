@@ -9,8 +9,9 @@
 报告后退出。
 
 背景：纯 Markdown 图片无法指定显示尺寸（GitHub 仅 HTML img width 属性，
-且并非所有环境生效），降采样源图是各环境显示尺寸一致的手段。首用：
-v0.2.0 README 截图 assets/images/panel.png 853×936 → 480×527（D-27）。
+且并非所有环境生效），降采样源图是各环境显示尺寸一致的手段。开发期工具，
+依赖 Pillow（仅开发期，不进运行时依赖）。首用：v0.2.0 README 截图
+assets/images/panel.png 853×936 → 480×527（D-27）。
 """
 import argparse
 import os
