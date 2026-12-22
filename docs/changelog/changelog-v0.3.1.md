@@ -1,7 +1,7 @@
 # 变更日志：v0.3.1
 
 - **发布日期**：2026-12-22
-- **版本**：0.3.1（git tag v0.3.1，fd81871）
+- **版本**：0.3.1（git tag v0.3.1，指向本变更日志登记提交）
 - **上一基线**：0.3.0
 - **状态**：已发版——docs-only（无插件代码变更）；无工作单元、无审查／验收环节，凭用户指示发版（D-15）
 
@@ -32,7 +32,7 @@
 
 - 门禁：`python3 scripts/doc_guard.py` 快检全 0；`--full` 负向夹具三项 PASS（2026-12-22 复验）。
 - 测试复验：`npm test` 195 passed（pretest 先行构建）。
-- 发版：docs 提交 7085d04（脚本 docstring）＋版本升级 fd81871（chore(release)）；附注 tag v0.3.1；main 与 tag 推送后 `git ls-remote` 直连核验。本变更日志为 tag 后补登记提交（tag 未移动）。
+- 发版：docs 提交 7085d04（脚本 docstring）＋版本升级 fd81871（chore(release)）＋本变更日志登记提交；附注 tag v0.3.1 移动至指向本登记提交（tag 强推，经用户裁决）；main 与 tag 推送后 `git ls-remote` 直连核验。
 
 ## 明细指针
 
@@ -43,7 +43,7 @@
 # Changelog: v0.3.1 (English)
 
 - **Release date**: 2026-12-22
-- **Version**: 0.3.1 (git tag v0.3.1, fd81871)
+- **Version**: 0.3.1 (git tag v0.3.1, points to this changelog registration commit)
 - **Previous baseline**: 0.3.0
 - **Status**: released — docs-only (no plugin code changes); no work unit, no review/acceptance stage; released on user instruction (D-15)
 
@@ -74,7 +74,7 @@ Documentation-only release; plugin runtime behavior is identical to 0.3.0:
 
 - Gate: `python3 scripts/doc_guard.py` quick check all zero; `--full` negative fixtures three PASS (re-verified 2026-12-22).
 - Tests re-verified: `npm test` 195 passed (pretest builds first).
-- Release: docs commit 7085d04 (script docstring) + version bump fd81871 (chore(release)); annotated tag v0.3.1; main and tag pushed, verified via `git ls-remote`. This changelog is a post-tag registration commit (tag not moved).
+- Release: docs commit 7085d04 (script docstring) + version bump fd81871 (chore(release)) + this changelog registration commit; annotated tag v0.3.1 moved to this registration commit (tag force-pushed, on user ruling); main and tag pushed, verified via `git ls-remote`.
 
 ## Pointers
 
