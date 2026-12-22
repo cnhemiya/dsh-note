@@ -42,8 +42,8 @@ dsh-note 规范体系入口。三层分离：本索引（薄）／docs/spec/ 细
 
 ## 当前基线
 
-- 版本/tag：0.3.0——package.json、package-lock.json、profile 已安装行（链接式，随源码目录）与 git tag v0.3.0 一致。已安装：@local/dsh-note 0.3.0，链接式，enabled；远程 origin（github.com:cnhemiya/dsh-note，main 已推送）。取数：`git describe --tags`。
-- 文档自检：`python3 scripts/doc_guard.py` 全 0（2026-12-21 复验）；`--full` 另含负向夹具对账。
+- 版本/tag：0.3.1——package.json、package-lock.json、profile 已安装行（链接式，随源码目录）与 git tag v0.3.1 一致。已安装：@local/dsh-note 0.3.1，链接式，enabled；远程 origin（github.com:cnhemiya/dsh-note，main 已推送）。取数：`git describe --tags`。
+- 文档自检：`python3 scripts/doc_guard.py` 全 0（2026-12-22 复验）；`--full` 另含负向夹具对账。
 - 运行环境：DSH 0.3.0-rc.2（web profile，npm 安装；经 cordis_inspect 核实）。
 
 ## 维护规约
