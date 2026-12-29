@@ -4,7 +4,7 @@
 
 [![Version](https://img.shields.io/badge/version-0.3.1-blue)](https://github.com/cnhemiya/dsh-note/releases)
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.4.0--rc.1-orange)](package.json)
 
 > 与 AI 对话时随手记——嵌入会话区的便签，一键送到对话里。
 
@@ -24,7 +24,7 @@ dsh-note 是 DeepSeek Harness（DSH）的便签插件：在会话内记录纯文
 
 ## 📦 安装
 
-前提：DSH 0.3.0-rc.2 或兼容版本（`engines.dsh` 下界 `^0.3.0-rc.2`）。
+前提：DSH 0.4.0-rc.1 或兼容版本（`engines.dsh` 下界 `^0.4.0-rc.1`）。
 
 **插件管理安装（本地目录）**：在 DSH 插件管理中添加本目录（本地目录安装，plugin_manager 的 `install_bundle`）。安装后默认启用，输入框工具行出现便签图标入口。
 

@@ -4,7 +4,7 @@ Language: [中文](README.md) | English · [GitHub](https://github.com/cnhemiya/
 
 [![Version](https://img.shields.io/badge/version-0.3.1-blue)](https://github.com/cnhemiya/dsh-note/releases)
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.3.0--rc.2-orange)](package.json)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.4.0--rc.1-orange)](package.json)
 
 > Jot down notes while you chat with AI — sticky notes embedded in the conversation, one click to send them into the conversation.
 
@@ -24,7 +24,7 @@ dsh-note is a sticky-notes plugin for DeepSeek Harness (DSH): record plain-text 
 
 ## 📦 Installation
 
-Prerequisite: DSH 0.3.0-rc.2 or a compatible version (`engines.dsh` lower bound `^0.3.0-rc.2`).
+Prerequisite: DSH 0.4.0-rc.1 or a compatible version (`engines.dsh` lower bound `^0.4.0-rc.1`).
 
 **Install from the plugin manager (local directory)**: add this directory in the DSH plugin manager (local-directory install, plugin_manager's `install_bundle`). Enabled by default after installation; the notes icon entry appears in the composer tool row.
 
