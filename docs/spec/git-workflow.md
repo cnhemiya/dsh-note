@@ -36,6 +36,7 @@ git ls-files --eol                                     # 区分 index 侧与工�
 
 ## 推送
 
+- 双远程同步：origin（github）与 gitee 两远程并存；每次推送将分支与 tag 同步推送至两远程，推送前后各用 `git ls-remote` 直连两远程逐一核对 SHA 一致（D-42）。
 - 只快进，不用裸 `--force`；确需重写未发布分支时仅 `--force-with-lease` 且经人裁决。
 - 先推最安全的远程（本地镜像）验证连通性。
 - 验证一律用 `git ls-remote` 直连远端取 SHA，不读本地 `remotes/*` 缓存。
