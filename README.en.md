@@ -2,7 +2,7 @@
 
 Language: [中文](README.md) | English · [GitHub](https://github.com/cnhemiya/dsh-note)
 
-[![Version](https://img.shields.io/badge/version-0.3.2-blue)](https://github.com/cnhemiya/dsh-note/releases)
+[![Version](https://img.shields.io/badge/version-0.3.3-blue)](https://github.com/cnhemiya/dsh-note/releases)
 [![License](https://img.shields.io/badge/license-MulanPSL--2.0-green)](LICENSE)
 [![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.4.0--rc.1-orange)](package.json)
 

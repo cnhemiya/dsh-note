@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-note",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "license": "MulanPSL-2.0",
   "private": true,
   "type": "module",
