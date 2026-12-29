@@ -2,13 +2,13 @@
 
 ## 项目概述
 
-dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯前端，无宿主侧代码）。v0.1.0 与 v0.1.3 已交付并归档：链接式安装于 web profile，验收通过（v0.1.0 2026-12-16；v0.1.3 2026-12-18）；v0.2.0 验收通过并归档（2026-12-18，D-26）；v0.2.1 已发版（2026-12-18，docs-only：工作流程分册固化与改名，无插件代码变更）；v0.3.0 已发版（2026-12-21，tag v0.3.0；验收通过并归档，D-37）——工作记录见 docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/、work-v0.2.0/、work-v0.3.0/）。当前无活跃工作单元（下一版本单元候指示建立）。规范体系入口见 SPEC.md。
+dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯前端，无宿主侧代码）。v0.1.0 与 v0.1.3 已交付并归档：链接式安装于 web profile，验收通过（v0.1.0 2026-12-16；v0.1.3 2026-12-18）；v0.2.0 验收通过并归档（2026-12-18，D-26）；v0.2.1 已发版（2026-12-18，docs-only：工作流程分册固化与改名，无插件代码变更）；v0.3.0 已发版（2026-12-21，tag v0.3.0；验收通过并归档，D-37）；v0.3.2 验收通过并归档（2026-12-29，D-40；DSH 0.4.0-rc.1 宿主适配，版本发版候指示）——工作记录见 docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/、work-v0.2.0/、work-v0.3.0/、work-v0.3.2/）。当前无活跃工作单元。规范体系入口见 SPEC.md。
 
 ## 状态指针
 
 - 当前基线：见 SPEC.md「当前基线」节。
 - 未收口项：见 docs/spec/issue-ledger.md（OPEN 与 TBD 表）。
-- 需求与设计记录：docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/、work-v0.2.0/ 与 work-v0.3.0/：会议记录、任务列表、SRS、HLD、审查报告、验收报告等；已归档，只读，D-13/D-14）。
+- 需求与设计记录：docs/spec/archive/work/（work-v0.1.0/、work-v0.1.3/、work-v0.2.0/、work-v0.3.0/ 与 work-v0.3.2/：会议记录、任务列表、SRS、HLD、审查报告、验收报告等；已归档，只读，D-13/D-14）。
 - 开发流程（角色分工与顺序）：见 docs/spec/templates/工作流程.md（默认流程，D-22；读取设计文档 → 建目录 → 开发工程师实现 → 审查循环 → 测试循环 → 项目经理验收）。
 - 工作状态：见 work/ 各工作单元目录下的 .WORK-STATUS 标志文件（规约见 SPEC.md 维护规约）。
 - 决策台账：见 docs/spec/decision-ledger.md（D 系列；AI 新增条目、人类裁决；本文件不再承载台账条目）。
@@ -24,7 +24,7 @@ dsh-note —— DeepSeek Harness「便签」插件（客户端 UI 插件，纯�
 
 - `SPEC.md` —— 规范索引：编号 → 文件、分册地图、当前基线、维护规约
 - `docs/spec/` —— 细则分册（按索引分册地图按需读）、模板（templates/工作流程.md，默认工作流程，D-22；单元建立时复制至单元目录，D-23）与归档区（archive/work/ 存完成版本工作记录，只读，D-13/D-14）
-- `work/` —— 版本化工作记录与工作状态标志（work-v0.1.0、work-v0.1.3、work-v0.2.0、work-v0.3.0 已归档，D-13/D-14；后续版本单元在此创建）
+- `work/` —— 版本化工作记录与工作状态标志（work-v0.1.0、work-v0.1.3、work-v0.2.0、work-v0.3.0、work-v0.3.2 已归档，D-13/D-14；后续版本单元在此创建）
 - `scripts/` —— 文档门禁与负向夹具、图像降采样工具（downsample_image.py，D-27）、client.js 构建脚本（build.mjs，D-31／T-038）
 - 插件代码：package.json、cordis.patch.yml、index.js、client.js（构建产物，勿手改）、src/（源码模块，esbuild 打包为 client.js）、locale/、icon.svg、docs/（manual/ 使用手册——manual.zh_CN.md 中文与 manual.en.md 英文、DETAIL.md、spec/、changelog/——每版本变更日志：面向用户与软件、上半中文下半英文；结构见概要设计说明书 4.1）；tests/、vitest.config.js、node_modules/（测试用，不入 bundle）
 
